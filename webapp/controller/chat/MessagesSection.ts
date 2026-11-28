@@ -223,7 +223,8 @@ export default class MessagesSection {
         }
     }
 
-    public onBack = (): void => this.controller.navTo("chat");
+    // Substitui a conversa no histórico: o voltar do navegador não reabre a conversa.
+    public onBack = (): void => this.controller.navTo("chat", {}, true);
 
     public scrollOnNextUpdate(): void {
         this.scrollPending = true;

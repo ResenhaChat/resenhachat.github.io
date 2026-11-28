@@ -54,6 +54,7 @@ export interface UiState {
 }
 
 const LOGIN_HASH = "/login";
+const CONVERSATION_HASH = /^#\/c\/[^/?]+/;
 
 /**
  * @namespace apps.dflc.resenha
@@ -161,6 +162,15 @@ export default class Component extends UIComponent {
 
         if (!this.isSessionStarted() && window.location.hash !== `#${LOGIN_HASH}`) {
             window.location.replace(`#${LOGIN_HASH}`);
+        }
+
+        if (this.isSessionStarted() && !Device.system.desktop && CONVERSATION_HASH.test(window.location.hash)) {
+            // No celular, a entrada atual vira a lista e a conversa vira uma nova entrada, então o voltar do sistema cai na lista.
+            // O roteador inicializa já no hash da conversa, sem renderizar a lista no meio.
+            const conversationHash = window.location.hash;
+
+            window.history.replaceState(window.history.state, "", "#/");
+            window.history.pushState(null, "", conversationHash);
         }
 
         this.getRouter().initialize();
