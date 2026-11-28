@@ -33,6 +33,15 @@ export interface UiState {
     showArchived: boolean;
     detailsDirty: boolean;
     dragging: boolean;
+    recorder: {
+        active: boolean;
+        starting: boolean;
+        live: boolean;
+        uploading: boolean;
+        progress: number;
+        seconds: number;
+        viewOnce: boolean;
+    };
     login: {
         mode: "login" | "register";
         login: string;
@@ -174,6 +183,7 @@ export default class Component extends UIComponent {
             showArchived: false,
             detailsDirty: false,
             dragging: false,
+            recorder: { active: false, starting: false, live: false, uploading: false, progress: 0, seconds: 0, viewOnce: false },
             login: { mode: "login", login: "", password: "", email: "", username: "", displayName: "", error: "" }
         };
 

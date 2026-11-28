@@ -80,7 +80,22 @@ export default class ConversationsSection {
     /** Agrupa rajadas de eventos em um único reload da lista. */
     public refresh(): void {
         window.clearTimeout(this.refreshTimer);
-        this.refreshTimer = window.setTimeout(() => this.getBinding()?.refresh(), REFRESH_DEBOUNCE_MS);
+        this.refreshTimer = window.setTimeout(() => void this.refreshNow().catch(() => undefined), REFRESH_DEBOUNCE_MS);
+    }
+
+    /** Reload imediato (usado após MarkAsRead) e contador atualizado sem esperar o WebSocket. */
+    public async refreshNow(): Promise<void> {
+        window.clearTimeout(this.refreshTimer);
+        this.refreshTimer = undefined;
+
+        try {
+            // "$auto" evita herdar um update group deferred; binding root, sem $$ownRequest.
+            await this.getBinding()?.requestRefresh("$auto");
+        } catch {
+            // Sem binding (ou falha no request): mantém a contagem das linhas já carregadas.
+        }
+
+        this.updateUnread();
     }
 
     /** Soma as não lidas das linhas já carregadas (sem request extra) para o título da aba e o selo. */

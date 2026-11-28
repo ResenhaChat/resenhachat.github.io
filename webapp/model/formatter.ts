@@ -26,6 +26,24 @@ const FILE_ICON_RULES: [RegExp, string][] = [
     [/^text\//, "sap-icon://document-text"]
 ];
 const DEFAULT_FILE_ICON = "sap-icon://document";
+const VIEW_ONCE_ICONS: Record<string, string> = {
+    Image: "sap-icon://attachment-photo",
+    Video: "sap-icon://video",
+    Audio: "sap-icon://microphone"
+};
+const VIEW_ONCE_KIND_KEYS: Record<string, string> = { Image: "mediaKindPhoto", Video: "mediaKindVideo", Audio: "mediaKindAudio" };
+
+/** Estado de reprodução de uma bolha de áudio (JSONModel "playback", só UI). */
+export interface AudioPlayerState {
+    playing: boolean;
+    loading: boolean;
+    position: number;
+    rate: number;
+}
+
+type PlayerMap = Record<string, AudioPlayerState | undefined> | undefined;
+
+const IDLE_PLAYER: AudioPlayerState = { playing: false, loading: false, position: 0, rate: 1 };
 
 let getText: TextProvider = (key) => key;
 
@@ -101,6 +119,14 @@ function mediaBox(width: number | null | undefined, height: number | null | unde
     const scale = Math.min(1, MEDIA_MAX_WIDTH / width, MEDIA_MAX_HEIGHT / height);
 
     return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
+function playerOf(messageId: string | null | undefined, players: PlayerMap): AudioPlayerState {
+    return (messageId ? players?.[messageId] : undefined) ?? IDLE_PLAYER;
+}
+
+function viewOnceKindKey(kind: string | null | undefined): string {
+    return VIEW_ONCE_KIND_KEYS[kind ?? ""] ?? VIEW_ONCE_KIND_KEYS.Image;
 }
 
 function pad(value: number): string {
@@ -198,8 +224,38 @@ const formatter = {
         return !formatter.isTypingIn(conversationId, typing);
     },
 
-    canSend(draft: string | null | undefined, sending: boolean | undefined): boolean {
-        return !sending && !!draft?.trim();
+    /** Botão principal do composer: com texto envia; sem texto grava áudio. */
+    primaryIcon(draft: string | null | undefined): string {
+        return draft?.trim() ? "sap-icon://paper-plane" : "sap-icon://microphone";
+    },
+
+    primaryTooltip(draft: string | null | undefined): string {
+        return getText(draft?.trim() ? "sendTooltip" : "recordAudio");
+    },
+
+    /** Sem a barra de gravação aberta, o composer aparece conforme a permissão de postar. */
+    composerVisible(onlyAdminsCanPost: boolean | null | undefined, role: string | null | undefined, recording: boolean | undefined): boolean {
+        return formatter.canPostHere(onlyAdminsCanPost, role) && !recording;
+    },
+
+    recordStatus(live: boolean | undefined, uploading: boolean | undefined, starting: boolean | undefined): string {
+        if (starting) {
+            return getText("recordWaitingMic");
+        }
+
+        if (live) {
+            return getText("recording");
+        }
+
+        return getText(uploading ? "uploading" : "recordingReady");
+    },
+
+    discardTooltip(uploading: boolean | undefined): string {
+        return getText(uploading ? "cancelUpload" : "cancelRecording");
+    },
+
+    viewOnceToggleTooltip(pressed: boolean | undefined): string {
+        return getText(pressed ? "viewOnceOn" : "viewOnce");
     },
 
     conversationIcon(kind: string | null | undefined): string {
@@ -543,6 +599,80 @@ const formatter = {
 
     isMediaMessage(kind: string | null | undefined, deletedAt: DateLike): boolean {
         return formatter.isImageMessage(kind, deletedAt) || formatter.isVideoMessage(kind, deletedAt) || formatter.isFileMessage(kind, deletedAt);
+    },
+
+    /** Mídia com miniatura e download; a visualização única tem a própria pílula. */
+    isRegularMedia(kind: string | null | undefined, deletedAt: DateLike, isViewOnce: boolean | undefined): boolean {
+        return !isViewOnce && formatter.isMediaMessage(kind, deletedAt);
+    },
+
+    /** Áudio gravado (não única): player próprio na bolha. */
+    isAudioMessage(kind: string | null | undefined, deletedAt: DateLike, isViewOnce: boolean | undefined): boolean {
+        return kind === "Audio" && !toDate(deletedAt) && !isViewOnce;
+    },
+
+    isViewOnceMessage(deletedAt: DateLike, isViewOnce: boolean | undefined): boolean {
+        return !!isViewOnce && !toDate(deletedAt);
+    },
+
+    viewOnceIcon(kind: string | null | undefined): string {
+        return VIEW_ONCE_ICONS[kind ?? ""] ?? DEFAULT_FILE_ICON;
+    },
+
+    viewOnceLabel(kind: string | null | undefined): string {
+        return getText("viewOnceKindLabel", [getText(viewOnceKindKey(kind))]);
+    },
+
+    /** Remetente vê Enviada / Aberta (Direct) ou Aberta por N (grupo); destinatário vê Toque para abrir / Aberta. Expirada vale para os dois. */
+    viewOnceStatus(senderId: string | null | undefined, myId: string | null | undefined, viewedByMe: boolean | undefined,
+        viewCount: number | null | undefined, isExpired: boolean | undefined, conversationKind: string | null | undefined): string {
+        if (isExpired) {
+            return getText("viewOnceExpired");
+        }
+
+        if (senderId && senderId === myId) {
+            if (!viewCount) {
+                return getText("viewOnceSent");
+            }
+
+            return formatter.isDirect(conversationKind) ? getText("viewOnceOpened") : getText("viewOnceOpenedBy", [viewCount]);
+        }
+
+        return getText(viewedByMe ? "viewOnceOpened" : "viewOnceTapToOpen");
+    },
+
+    /** Só o destinatário que ainda não abriu pode tocar na pílula. */
+    canOpenViewOnce(senderId: string | null | undefined, myId: string | null | undefined, viewedByMe: boolean | undefined, isExpired: boolean | undefined): boolean {
+        return !!senderId && senderId !== myId && !viewedByMe && !isExpired;
+    },
+
+    /** Reprodução do áudio: ícone e dica do botão play/pause conforme o estado da bolha. */
+    playbackIcon(messageId: string | null | undefined, players: PlayerMap): string {
+        return playerOf(messageId, players).playing ? "sap-icon://media-pause" : "sap-icon://media-play";
+    },
+
+    playbackTooltip(messageId: string | null | undefined, players: PlayerMap): string {
+        return getText(playerOf(messageId, players).playing ? "pauseAudio" : "playAudio");
+    },
+
+    /** Posição em porcentagem para o seek (0 a 100); sem duração conhecida fica em 0. */
+    playbackPercent(duration: number | null | undefined, messageId: string | null | undefined, players: PlayerMap): number {
+        const total = duration ?? 0;
+
+        return total > 0 ? Math.min(100, (playerOf(messageId, players).position / total) * 100) : 0;
+    },
+
+    playbackTime(duration: number | null | undefined, messageId: string | null | undefined, players: PlayerMap): string {
+        return `${formatter.durationLabel(playerOf(messageId, players).position)} / ${formatter.durationLabel(duration)}`;
+    },
+
+    /** Enquanto o áudio é baixado, o botão play mostra o estado de ocupado. */
+    playbackLoading(messageId: string | null | undefined, players: PlayerMap): boolean {
+        return playerOf(messageId, players).loading;
+    },
+
+    playbackRate(messageId: string | null | undefined, players: PlayerMap): string {
+        return `${playerOf(messageId, players).rate}x`;
     },
 
     /** Foto do grupo ou canal: só dono e admin, em conversa que não é Direct. */

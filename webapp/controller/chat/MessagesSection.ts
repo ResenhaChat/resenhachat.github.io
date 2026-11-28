@@ -10,7 +10,7 @@ import type Context from "sap/ui/model/odata/v4/Context";
 import type Chat from "../Chat.controller";
 import formatter from "../../model/formatter";
 import { isNotFound, isUnauthorized } from "../../util/errors";
-import type { ConversationChangedPayload, MessageCreatedPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
+import type { ConversationChangedPayload, MessageCreatedPayload, MessageViewedPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
 
 interface MessageRow {
     ID: string;
@@ -24,6 +24,8 @@ const ACCENT_CLASSES = Array.from({ length: 10 }, (_, index) => `rsAccent${index
 const MEMBERS_LIMIT = 500;
 const NEAR_BOTTOM_PX = 80;
 const CONVERSATION_GROUP = "conversation";
+/** Campos que mudam quando alguém abre uma visualização única (relidos só na mensagem afetada). */
+export const VIEW_ONCE_FIELDS = ["ViewedByMe", "ViewCount", "IsExpired"];
 
 /**
  * Cabeçalho + lista de mensagens da conversa aberta (/Conversations(<id>)/Messages).
@@ -86,6 +88,13 @@ export default class MessagesSection {
         }
     };
 
+    /** Só o remetente recebe: a mídia de visualização única passou a constar como aberta por alguém. */
+    private readonly onMessageViewed = (payload: MessageViewedPayload): void => {
+        if (payload.ConversationId === this.conversationId) {
+            void this.refreshMessage(payload.MessageId);
+        }
+    };
+
     private readonly onReconnected = (): void => {
         if (this.conversationId) {
             this.refreshMessages();
@@ -110,6 +119,7 @@ export default class MessagesSection {
         const realtime = this.controller.getRealtime();
 
         realtime.on("message.created", this.onMessageCreated);
+        realtime.on("message.viewed", this.onMessageViewed);
         realtime.on("reconnected", this.onReconnected);
         realtime.on("conversation.updated", this.onConversationChanged);
         realtime.on("members.changed", this.onConversationChanged);
@@ -122,6 +132,7 @@ export default class MessagesSection {
         const realtime = this.controller.getRealtime();
 
         realtime.off("message.created", this.onMessageCreated);
+        realtime.off("message.viewed", this.onMessageViewed);
         realtime.off("reconnected", this.onReconnected);
         realtime.off("conversation.updated", this.onConversationChanged);
         realtime.off("members.changed", this.onConversationChanged);
@@ -296,18 +307,31 @@ export default class MessagesSection {
         return !dom || dom.scrollHeight - dom.scrollTop - dom.clientHeight < NEAR_BOTTOM_PX;
     }
 
-    /** Com header context o side effect recarrega a lista (traz itens novos); sem binding, cai no refresh. */
-    private async reloadMessages(): Promise<void> {
+    /** Só a mensagem afetada relê os campos de visualização; se ela não está na lista carregada, relê a lista. */
+    public async refreshMessage(messageId: string): Promise<void> {
+        const context = this.getBinding()?.getAllCurrentContexts().find((item) => item.getProperty("ID") === messageId);
+
+        if (!context) {
+            await this.reloadMessages();
+            return;
+        }
+
+        await context.requestSideEffects(VIEW_ONCE_FIELDS, "$auto");
+    }
+
+    /** Recarrega a lista pelo próprio binding ($$ownRequest) para trazer mensagens novas. */
+    public async reloadMessages(): Promise<void> {
         const binding = this.getBinding();
-        const header = binding?.getHeaderContext();
 
         try {
-            if (header) {
+            if (binding) {
                 // "$auto" explícito: sem ele o pedido herda o update group "conversation" (deferred) da página e fica preso
-                // até um submitBatch que nunca vem.
-                await header.requestSideEffects([""], "$auto");
-            } else {
-                binding?.refresh();
+                // até um submitBatch que nunca vem. requestRefresh espera o request e é suportado desde UI5 1.122.
+                if (typeof binding.requestRefresh === "function") {
+                    await binding.requestRefresh("$auto");
+                } else {
+                    binding.refresh("$auto");
+                }
             }
         } catch (error) {
             if (isUnauthorized(error)) {
@@ -355,7 +379,12 @@ export default class MessagesSection {
             if (isUnauthorized(error)) {
                 await this.controller.handleError(error, "markReadError");
             }
+
+            return;
         }
+
+        // Sucesso: zera o selo e o contador agora; o conversation.read do WS só reforça.
+        await this.controller.conversations.refreshNow().catch(() => undefined);
     }
 
     private async loadMembers(conversationId: string): Promise<void> {

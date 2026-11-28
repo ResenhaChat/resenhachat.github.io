@@ -19,6 +19,9 @@ import MembersSection from "./chat/MembersSection";
 import DetailsSection from "./chat/DetailsSection";
 import MediaSection from "./chat/MediaSection";
 import PdfViewerSection from "./chat/PdfViewerSection";
+import AudioSection from "./chat/AudioSection";
+import AudioPlayerSection from "./chat/AudioPlayerSection";
+import ViewOnceSection from "./chat/ViewOnceSection";
 import { isUnauthorized } from "../util/errors";
 
 const MOBILE_LIST = "list";
@@ -60,6 +63,12 @@ export default class Chat extends BaseController {
 
     public readonly pdfViewer = new PdfViewerSection(this);
 
+    public readonly audio = new AudioSection(this);
+
+    public readonly playback = new AudioPlayerSection(this);
+
+    public readonly viewOnce = new ViewOnceSection(this);
+
     private lastUnauthorizedRetry = 0;
 
     public onInit(): void {
@@ -74,6 +83,7 @@ export default class Chat extends BaseController {
         this.notifications.init();
         this.details.init();
         this.media.init();
+        this.playback.init();
     }
 
     public onExit(): void {
@@ -92,6 +102,9 @@ export default class Chat extends BaseController {
         this.members.destroy();
         this.media.destroy();
         this.pdfViewer.destroy();
+        this.audio.destroy();
+        this.playback.destroy();
+        this.viewOnce.destroy();
     }
 
     /** Lista de conversas carregada: atualiza o contador de não lidas (título e selo) e trata o 401. */
@@ -136,6 +149,7 @@ export default class Chat extends BaseController {
         }
 
         this.getUiModel().setProperty("/mobileView", MOBILE_LIST);
+        this.stopAudio();
         this.details.onClose();
         this.messages.close();
         this.conversations.syncSelection();
@@ -149,6 +163,7 @@ export default class Chat extends BaseController {
         const { id } = event.getParameter("arguments") as { id: string };
 
         this.getUiModel().setProperty("/mobileView", MOBILE_CHAT);
+        this.stopAudio();
         this.composer.switchTo(id);
         this.messages.open(id);
         this.details.onConversationOpened();
@@ -166,6 +181,12 @@ export default class Chat extends BaseController {
         } catch (error) {
             await this.handleError(error, "conversationsError");
         }
+    }
+
+    /** Gravação e reproduções são da conversa em tela: ao trocar ou voltar à lista, o microfone e os áudios param. */
+    private stopAudio(): void {
+        this.audio.onDiscard();
+        this.playback.releaseAll();
     }
 
     private hasSession(): boolean {

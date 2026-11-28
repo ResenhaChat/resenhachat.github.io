@@ -16,7 +16,7 @@ import { MEDIA_ACCEPT, inspectVideo, kindOf, prepareImage, renderPdfThumbnail, v
 import type { MediaKind } from "../../util/mediaTools";
 import { isAbortError, isUnauthorized } from "../../util/errors";
 import type MediaService from "../../service/MediaService";
-import type { UploadMeta } from "../../service/MediaService";
+import type { MediaMessage, UploadMeta } from "../../service/MediaService";
 
 type DomEvent = JQuery.Event & { originalEvent?: Event };
 type DelegateHandlers = Record<string, (event: DomEvent) => void>;
@@ -35,6 +35,14 @@ export interface AttachmentRow {
 
 export interface MediaMessageRow {
     Attachment?: AttachmentRow | null;
+}
+
+export interface ViewerOptions {
+    kind: MediaKind;
+    fileName: string;
+    url: string;
+    downloadUrl?: string;
+    viewOnce: boolean;
 }
 
 interface PendingUpload {
@@ -56,7 +64,8 @@ interface PreparedFile {
     durationSeconds?: number;
 }
 
-const EMPTY_PREVIEW = { kind: "File", fileName: "", mimeType: "", size: 0, previewUrl: "", thumbUrl: "", videoHtml: "", caption: "", uploading: false, progress: 0 };
+const EMPTY_PREVIEW = { kind: "File", fileName: "", mimeType: "", size: 0, previewUrl: "", thumbUrl: "", videoHtml: "", caption: "", viewOnce: false, uploading: false, progress: 0 };
+const EMPTY_VIEWER = { kind: "File", fileName: "", imageUrl: "", videoHtml: "", downloadUrl: "", viewOnce: false };
 const PDF_MIME = "application/pdf";
 
 /**
@@ -135,7 +144,7 @@ export default class MediaSection {
         this.patchPreview({ uploading: true, progress: 0 });
 
         try {
-            await this.upload(pending, this.previewCaption(), abort.signal);
+            await this.upload(pending, this.outgoingMessage(pending), abort.signal);
 
             if (this.pending === pending) {
                 this.previewDialog?.close();
@@ -163,7 +172,14 @@ export default class MediaSection {
     public onPreviewClosed = (): void => {
         this.abortUpload();
         this.discardPending();
-        this.patchPreview({ previewUrl: "", thumbUrl: "", videoHtml: "", caption: "", uploading: false, progress: 0 });
+        this.patchPreview({ previewUrl: "", thumbUrl: "", videoHtml: "", caption: "", viewOnce: false, uploading: false, progress: 0 });
+    };
+
+    /** Ligar a visualização única limpa a legenda: essa mídia não tem legenda. */
+    public onViewOnceChange = (): void => {
+        if (this.previewViewOnce()) {
+            this.patchPreview({ caption: "" });
+        }
     };
 
     public onOpenViewer = async (event: Image$PressEvent): Promise<void> => {
@@ -179,17 +195,30 @@ export default class MediaSection {
             return;
         }
 
-        const viewer = await this.getViewerDialog();
-
-        (viewer.getModel("compose") as JSONModel).setData({
+        await this.openViewer({
             kind: attachment.Kind,
             fileName: attachment.FileName,
-            imageUrl: attachment.Kind === "Video" ? "" : url,
-            videoHtml: attachment.Kind === "Video" ? this.videoHtml(url, true) : "",
-            downloadUrl: formatter.attachmentDownloadUrl(attachment.ID, this.mediaToken())
+            url,
+            downloadUrl: formatter.attachmentDownloadUrl(attachment.ID, this.mediaToken()),
+            viewOnce: false
+        });
+    };
+
+    /** Foto, vídeo ou áudio no visualizador; em visualização única não há download nem menu de contexto. */
+    public async openViewer(options: ViewerOptions): Promise<void> {
+        const viewer = await this.getViewerDialog();
+        const { kind, url, viewOnce } = options;
+
+        (viewer.getModel("compose") as JSONModel).setData({
+            kind,
+            fileName: options.fileName,
+            viewOnce,
+            imageUrl: kind === "Image" ? url : "",
+            videoHtml: this.viewerMarkup(kind, url, viewOnce),
+            downloadUrl: options.downloadUrl ?? ""
         });
         viewer.open();
-    };
+    }
 
     public onDownload = (event: Button$PressEvent): void => {
         const attachment = this.attachmentOf(event.getSource<Button>().getBindingContext()?.getObject());
@@ -215,6 +244,7 @@ export default class MediaSection {
 
     public onViewerClosed = (): void => {
         this.patchViewer({ imageUrl: "", videoHtml: "" });
+        this.controller.viewOnce.onViewerClosed();
     };
 
     private onPaste(event: DomEvent): void {
@@ -325,6 +355,7 @@ export default class MediaSection {
             thumbUrl: thumbnailUrl ?? "",
             videoHtml: prepared.kind === "Video" && previewUrl ? this.videoHtml(previewUrl, false) : "",
             caption: "",
+            viewOnce: false,
             uploading: false,
             progress: 0
         });
@@ -363,7 +394,7 @@ export default class MediaSection {
         return { body: file, mimeType: file.type || "application/octet-stream", kind, thumbnail: null };
     }
 
-    private async upload(pending: PendingUpload, caption: string, signal: AbortSignal): Promise<void> {
+    private async upload(pending: PendingUpload, message: MediaMessage, signal: AbortSignal): Promise<void> {
         const media = this.controller.getAppComponent().getMediaService();
         const uploadId = await media.upload(pending.body, {
             ...pending.meta,
@@ -375,11 +406,7 @@ export default class MediaSection {
             await this.uploadThumbnail(media, uploadId, pending.thumbnail, signal);
         }
 
-        if (signal.aborted) {
-            throw new DOMException("aborted", "AbortError");
-        }
-
-        await this.controller.getChatService().sendMessage(pending.conversationId, caption || undefined, undefined, uploadId);
+        await media.sendUploaded(pending.conversationId, uploadId, message, signal);
     }
 
     /** Sem miniatura o vídeo ainda é enviado; só cancelamento e sessão vencida interrompem o envio. */
@@ -439,16 +466,50 @@ export default class MediaSection {
     }
 
     private async getViewerDialog(): Promise<Dialog> {
-        this.viewerDialog ??= await this.controller.loadDialog("MediaViewer", this, { kind: "File", fileName: "", imageUrl: "", videoHtml: "", downloadUrl: "" });
+        if (!this.viewerDialog) {
+            this.viewerDialog = await this.controller.loadDialog("MediaViewer", this, { ...EMPTY_VIEWER });
+            this.viewerDialog.addEventDelegate({ oncontextmenu: (event: DomEvent) => this.blockContextMenuInViewOnce(event) });
+        }
 
         return this.viewerDialog;
     }
 
-    /** A URL vem de IDs e do token (já codificado); encodeXML evita que qualquer caractere quebre o atributo. */
-    private videoHtml(url: string, autoplay: boolean): string {
-        const playback = autoplay ? "autoplay" : "muted";
+    private blockContextMenuInViewOnce(event: DomEvent): void {
+        if ((this.viewerDialog?.getModel("compose") as JSONModel | undefined)?.getProperty("/viewOnce") === true) {
+            event.preventDefault();
+        }
+    }
 
-        return `<video class="rsVideoEl" controls playsinline ${playback} src="${encodeXML(url)}"></video>`;
+    private previewViewOnce(): boolean {
+        return (this.previewDialog?.getModel("compose") as JSONModel | undefined)?.getProperty("/viewOnce") === true;
+    }
+
+    /** Foto e vídeo podem ser de visualização única (sem legenda); arquivo não. */
+    private outgoingMessage(pending: PendingUpload): MediaMessage {
+        const viewOnce = pending.meta.kind !== "File" && this.previewViewOnce();
+
+        return { caption: viewOnce ? "" : this.previewCaption(), viewOnce };
+    }
+
+    private viewerMarkup(kind: MediaKind, url: string, viewOnce: boolean): string {
+        if (kind === "Video") {
+            return this.videoHtml(url, true, viewOnce);
+        }
+
+        return kind === "Audio" ? this.audioHtml(url) : "";
+    }
+
+    /** A URL vem de IDs e do token (já codificado); encodeXML evita que qualquer caractere quebre o atributo. */
+    private videoHtml(url: string, autoplay: boolean, viewOnce = false): string {
+        const playback = autoplay ? "autoplay" : "muted";
+        const restriction = viewOnce ? ' controlslist="nodownload" disablepictureinpicture' : "";
+
+        return `<video class="rsVideoEl" controls playsinline ${playback}${restriction} src="${encodeXML(url)}"></video>`;
+    }
+
+    /** Áudio de visualização única: controle nativo sem download. */
+    private audioHtml(url: string): string {
+        return `<audio class="rsAudioEl" controls autoplay controlslist="nodownload" src="${encodeXML(url)}"></audio>`;
     }
 
     /** Anexo só com conversa aberta e composer visível (canal "só admins publicam" para membro comum fica fora). */

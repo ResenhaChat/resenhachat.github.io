@@ -65,6 +65,17 @@ export default class ComposerSection {
         }
     };
 
+    /** Botão principal: com texto envia; com o campo vazio começa a gravar o áudio. */
+    public onPrimary = (): void => {
+        const draft = (this.controller.getUiModel().getProperty("/draft") as string).trim();
+
+        if (draft) {
+            void this.onSend();
+        } else {
+            void this.controller.audio.onStart();
+        }
+    };
+
     /** Enter durante a composição de IME (acentos, CJK) confirma a escolha e não envia. */
     private isComposing(event: JQuery.Event & { originalEvent?: Event }): boolean {
         return (event.originalEvent as KeyboardEvent | undefined)?.isComposing === true;

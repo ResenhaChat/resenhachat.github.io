@@ -21,9 +21,18 @@
                     </HBox>
                 </VBox>
 
+                <HBox class="rsViewOnceRow" renderType="Bare" alignItems="Center" visible="{= ${compose>/kind} !== 'File' }">
+                    <Switch id="mediaViewOnce" state="{compose>/viewOnce}" change=".onViewOnceChange" ariaLabelledBy="mediaViewOnceLabel"
+                        enabled="{= !${compose>/uploading} }" tooltip="{i18n>viewOnce}" />
+                    <VBox renderType="Bare">
+                        <Text id="mediaViewOnceLabel" text="{i18n>viewOnce}" class="rsViewOnceTitle" />
+                        <Text text="{i18n>viewOnceHint}" class="rsHint" />
+                    </VBox>
+                </HBox>
+
                 <TextArea id="mediaCaption" value="{compose>/caption}" rows="2" maxLength="1000" growing="true" growingMaxLines="4"
                     showExceededText="true" width="100%" class="rsProfileAbout" placeholder="{i18n>captionPlaceholder}"
-                    enabled="{= !${compose>/uploading} }" />
+                    enabled="{= !${compose>/uploading} &amp;&amp; !${compose>/viewOnce} }" />
 
                 <VBox class="rsMediaProgress" renderType="Bare" visible="{compose>/uploading}">
                     <ProgressIndicator percentValue="{compose>/progress}" showValue="false" state="None" width="100%" />

@@ -46,8 +46,8 @@ export default class ChatService {
 
     public constructor(private readonly model: ODataModel) { }
 
-    /** Com UploadId, Text é a legenda opcional: sem legenda o parâmetro é omitido. */
-    public async sendMessage(ConversationId: string, Text: string | undefined, ReplyToId?: string, UploadId?: string): Promise<void> {
+    /** Com UploadId, Text é a legenda opcional: sem legenda o parâmetro é omitido. IsViewOnce só vale com mídia sem legenda. */
+    public async sendMessage(ConversationId: string, Text: string | undefined, ReplyToId?: string, UploadId?: string, IsViewOnce?: boolean): Promise<void> {
         const operation = this.model.bindContext("/SendMessage(...)");
 
         operation.setParameter("Conversation_ID", ConversationId);
@@ -62,6 +62,10 @@ export default class ChatService {
 
         if (UploadId) {
             operation.setParameter("Upload_ID", UploadId);
+        }
+
+        if (IsViewOnce) {
+            operation.setParameter("IsViewOnce", true);
         }
 
         await operation.invoke();
