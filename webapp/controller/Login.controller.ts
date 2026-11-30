@@ -4,6 +4,7 @@ import type Input from "sap/m/Input";
 import type { Input$LiveChangeEvent } from "sap/m/Input";
 import type { Button$PressEvent } from "sap/m/Button";
 import { AuthError } from "../auth/AuthService";
+import { takePendingInvite } from "../util/invite";
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_.]{3,30}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -26,7 +27,7 @@ export default class Login extends BaseController {
 
     private onRouteMatched = (): void => {
         if (this.getAuth().hasSession() && this.getAppComponent().isSessionStarted()) {
-            this.navTo("chat", {}, true);
+            this.goAfterAuth();
             return;
         }
 
@@ -68,12 +69,23 @@ export default class Login extends BaseController {
             });
 
             ui.setProperty("/login/password", "");
-            this.navTo("chat", {}, true);
+            this.goAfterAuth();
         } catch (error) {
             ui.setProperty("/login/password", "");
             ui.setProperty("/login/error", this.errorText(error));
         }
     };
+
+    private goAfterAuth(): void {
+        const token = takePendingInvite();
+
+        if (token) {
+            this.navTo("join", { token }, true);
+            return;
+        }
+
+        this.navTo("chat", {}, true);
+    }
 
     private errorText(error: unknown): string {
         if (error instanceof AuthError) {

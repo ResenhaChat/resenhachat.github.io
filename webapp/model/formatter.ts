@@ -32,6 +32,15 @@ const VIEW_ONCE_ICONS: Record<string, string> = {
     Audio: "sap-icon://microphone"
 };
 const VIEW_ONCE_KIND_KEYS: Record<string, string> = { Image: "mediaKindPhoto", Video: "mediaKindVideo", Audio: "mediaKindAudio" };
+const INVITE_STATUS_KEYS: Record<string, string> = {
+    Loading: "inviteStatusLoading",
+    Active: "inviteStatusActive",
+    AlreadyMember: "inviteStatusAlreadyMember",
+    Invalid: "inviteStatusInvalid",
+    Expired: "inviteStatusExpired",
+    Revoked: "inviteStatusRevoked",
+    Exhausted: "inviteStatusExhausted"
+};
 
 /** Estado de reprodução de uma bolha de áudio (JSONModel "playback", só UI). */
 export interface AudioPlayerState {
@@ -673,6 +682,53 @@ const formatter = {
 
     playbackRate(messageId: string | null | undefined, players: PlayerMap): string {
         return `${playerOf(messageId, players).rate}x`;
+    },
+
+    /** Convite por link: só dono/admin de grupo (o servidor só aceita Kind = Group). */
+    canManageInvites(role: string | null | undefined, kind: string | null | undefined): boolean {
+        return formatter.isManager(role) && kind === "Group";
+    },
+
+    inviteDate(value: DateLike): string {
+        const date = toDate(value);
+
+        return date ? dateFormat.format(date) : "";
+    },
+
+    inviteExpiryText(value: DateLike): string {
+        const date = formatter.inviteDate(value);
+
+        return date ? getText("inviteExpiryLabel", [date]) : "";
+    },
+
+    inviteUsesText(maxUses: number | null | undefined, useCount: number | null | undefined): string {
+        const uses = useCount ?? 0;
+
+        return (maxUses ?? 0) > 0 ? getText("inviteUsesCount", [uses, maxUses]) : getText("inviteUsesUnlimitedCount", [uses]);
+    },
+
+    inviteStatusText(status: string | null | undefined): string {
+        return getText(INVITE_STATUS_KEYS[status ?? ""] ?? "inviteStatusInvalid");
+    },
+
+    inviteStatusHint(status: string | null | undefined): string {
+        return status === "Invalid" ? getText("inviteInvalidHint") : "";
+    },
+
+    inviteHasStatusHint(status: string | null | undefined): boolean {
+        return status === "Invalid";
+    },
+
+    inviteJoinLabel(status: string | null | undefined): string {
+        if (status === "AlreadyMember") {
+            return getText("openConversation");
+        }
+
+        return status === "Active" ? getText("inviteJoin") : "";
+    },
+
+    inviteCanJoin(status: string | null | undefined): boolean {
+        return status === "Active" || status === "AlreadyMember";
     },
 
     /** Foto do grupo ou canal: só dono e admin, em conversa que não é Direct. */

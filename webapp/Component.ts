@@ -17,6 +17,7 @@ import ThemeManager from "./util/ThemeManager";
 import { createPwaModel } from "./util/pwa";
 import { createNotificationsModel } from "./util/notifications";
 import { listenOpenConversation, registerServiceWorker } from "./util/push";
+import { rememberPendingInvite } from "./util/invite";
 
 export interface UiState {
     mobileView: "list" | "chat";
@@ -161,6 +162,7 @@ export default class Component extends UIComponent {
         auth.onChange((session) => this.onAuthChanged(session));
 
         if (!this.isSessionStarted() && window.location.hash !== `#${LOGIN_HASH}`) {
+            rememberPendingInvite(window.location.hash);
             window.location.replace(`#${LOGIN_HASH}`);
         }
 

@@ -128,6 +128,12 @@
                     </List>
                 </VBox>
 
+                <HBox class="rsDetailsFooter" renderType="Bare" justifyContent="Center"
+                    visible="{parts: [{path: 'MyRole', targetType: 'any'}, {path: 'Kind', targetType: 'any'}], formatter: '.formatter.canManageInvites'}">
+                    <Button id="detailsInviteButton" icon="sap-icon://link" type="Transparent" class="rsGhostBtn"
+                        text="{i18n>inviteButton}" press=".invite.onCreate" />
+                </HBox>
+
                 <HBox id="detailsFooter" class="rsDetailsFooter" renderType="Bare" wrap="Wrap" justifyContent="Center">
                     <Button id="detailsMuteButton" icon="sap-icon://sound-off" type="Transparent" class="rsGhostBtn"
                         text="{path: 'MutedUntil', targetType: 'any', formatter: '.formatter.muteLabel'}" press=".actions.onOpenMuteMenu" />

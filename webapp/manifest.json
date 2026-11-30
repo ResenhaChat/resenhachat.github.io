@@ -88,6 +88,11 @@
           "name": "conversation",
           "pattern": "c/{id}",
           "target": "chat"
+        },
+        {
+          "name": "join",
+          "pattern": "join/{token}",
+          "target": "chat"
         }
       ],
       "targets": {
