@@ -24,6 +24,7 @@ import AudioSection from "./chat/AudioSection";
 import AudioPlayerSection from "./chat/AudioPlayerSection";
 import ViewOnceSection from "./chat/ViewOnceSection";
 import MessageActionsSection from "./chat/MessageActionsSection";
+import ForwardSection from "./chat/ForwardSection";
 import { isUnauthorized } from "../util/errors";
 
 const MOBILE_LIST = "list";
@@ -75,6 +76,8 @@ export default class Chat extends BaseController {
 
     public readonly messageActions = new MessageActionsSection(this);
 
+    public readonly forward = new ForwardSection(this);
+
     private lastUnauthorizedRetry = 0;
 
     public onInit(): void {
@@ -117,6 +120,7 @@ export default class Chat extends BaseController {
         this.playback.destroy();
         this.viewOnce.destroy();
         this.messageActions.destroy();
+        this.forward.destroy();
     }
 
     /** Lista de conversas carregada: atualiza o contador de não lidas (título e selo) e trata o 401. */

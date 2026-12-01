@@ -316,9 +316,9 @@ const formatter = {
         return getText("replyingTo", [senderName ?? ""]);
     },
 
-    /** Citação visível só quando a mensagem é resposta. */
-    hasReply(replyToId: string | null | undefined): boolean {
-        return !!replyToId;
+    /** Citação visível só quando a mensagem é resposta e não foi apagada. */
+    hasReply(replyToId: string | null | undefined, deletedAt: DateLike): boolean {
+        return !!replyToId && !toDate(deletedAt);
     },
 
     /** Prévia de uma mensagem citada ou da barra de resposta: rótulo de mídia, texto em uma linha, nunca o conteúdo de visualização única. */
@@ -411,6 +411,21 @@ const formatter = {
 
     isEdited(editedAt: DateLike, deletedAt: DateLike): boolean {
         return !!toDate(editedAt) && !toDate(deletedAt);
+    },
+
+    /** Rótulo "Encaminhada" só em mensagem encaminhada que não foi apagada. */
+    /** Mensagem apagada para todos: o balão mostra o aviso com ícone no lugar do conteúdo. */
+    isDeletedMessage(deletedAt: DateLike): boolean {
+        return !!toDate(deletedAt);
+    },
+
+    isForwardedLabel(isForwarded: boolean | undefined, deletedAt: DateLike): boolean {
+        return !!isForwarded && !toDate(deletedAt);
+    },
+
+    /** Atributo da bolha (CSS): "true" quando a mensagem foi apagada para todos. */
+    deletedFlag(deletedAt: DateLike): string {
+        return String(!!toDate(deletedAt));
     },
 
     firstName(name: string | null | undefined): string {
@@ -514,6 +529,18 @@ const formatter = {
     /** Pessoa da lista de seleção: mostra o check quando já está escolhida. */
     isPicked(userId: string | null | undefined, selected: { ID: string }[] | undefined): boolean {
         return !!userId && !!selected?.some((person) => person.ID === userId);
+    },
+
+    isPickedConversation(conversationId: string | null | undefined, selected: string[] | undefined): boolean {
+        return !!conversationId && !!selected?.includes(conversationId);
+    },
+
+    hasForwardTargets(selected: string[] | undefined): boolean {
+        return !!selected?.length;
+    },
+
+    forwardCountLabel(selected: string[] | undefined, max: number | undefined): string {
+        return getText("forwardCount", [selected?.length ?? 0, max ?? 0]);
     },
 
     isDirectOnline(kind: string | null | undefined, peerId: string | null | undefined, online: Record<string, boolean> | undefined): boolean {
@@ -640,9 +667,10 @@ const formatter = {
         attachmentId: string | null | undefined,
         thumbnailMimeType: string | null | undefined,
         kind: string | null | undefined,
-        mediaToken: string | null | undefined
+        mediaToken: string | null | undefined,
+        deletedAt: DateLike
     ): string | undefined {
-        if (!thumbnailMimeType && kind !== "Image") {
+        if (toDate(deletedAt) || (!thumbnailMimeType && kind !== "Image")) {
             return undefined;
         }
 

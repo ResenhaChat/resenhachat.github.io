@@ -24,6 +24,8 @@ export default class PdfViewerSection {
 
     private url = "";
 
+    private messageId = "";
+
     private document?: PdfDocument;
 
     private loadingTask?: PdfLoadingTask;
@@ -50,10 +52,11 @@ export default class PdfViewerSection {
         this.dialog?.destroy();
     }
 
-    public async open(url: string, fileName: string, downloadUrl: string): Promise<void> {
+    public async open(url: string, fileName: string, downloadUrl: string, messageId: string): Promise<void> {
         const dialog = await this.getDialog();
 
         this.close();
+        this.messageId = messageId;
         this.url = new URL(url, window.location.href).href;
         this.patch({ fileName, downloadUrl, pageLabel: "", error: false, loading: true });
         dialog.open();
@@ -70,6 +73,13 @@ export default class PdfViewerSection {
     public onClose = (): void => {
         this.dialog?.close();
     };
+
+    /** Mensagem apagada que está aberta no PDF: fecha. */
+    public closeOf(messageId: string): void {
+        if (this.messageId === messageId) {
+            this.onClose();
+        }
+    }
 
     public onDownload = (): void => {
         const model = this.dialog?.getModel("compose") as JSONModel | undefined;
@@ -278,6 +288,7 @@ export default class PdfViewerSection {
     /** Fecha tudo: cancela renderizações, desconecta o observer, destrói o documento e limpa as páginas. */
     private close(): void {
         this.session += 1;
+        this.messageId = "";
         this.observer?.disconnect();
         this.observer = undefined;
         window.removeEventListener("resize", this.onResize);
