@@ -33,8 +33,12 @@ const CONVERSATION_GROUP = "conversation";
 const RECEIPT_DEBOUNCE_MS = 300;
 /** Campos que mudam quando alguém abre uma visualização única (relidos só na mensagem afetada). */
 export const VIEW_ONCE_FIELDS = ["ViewedByMe", "ViewCount", "IsExpired"];
+/** Prévia de link: pode nascer ou sumir quando o texto muda ou alguém tira a prévia (relida só na mensagem afetada). */
+export const LINK_PREVIEW_FIELDS: SideEffectPath[] = [{ $NavigationPropertyPath: "LinkPreview" }, "LinkPreviewDisabled"];
 /** Campos que mudam quando alguém edita o texto ou a legenda (relidos só na mensagem afetada). */
-export const EDIT_FIELDS = ["Text", "EditedAt", "CanEdit"];
+export const EDIT_FIELDS: SideEffectPath[] = ["Text", "EditedAt", "CanEdit", ...LINK_PREVIEW_FIELDS];
+/** Campos que mudam ao fixar ou desafixar: o alfinete e se eu ainda posso fixar. */
+export const PIN_FIELDS: SideEffectPath[] = ["PinnedAt", "CanPin"];
 /** Campos que mudam quando alguém reage à mensagem: a minha reação e os contadores dos chips. */
 export const REACTION_FIELDS: SideEffectPath[] = ["MyReaction", { $NavigationPropertyPath: "ReactionCounts" }];
 /** Tique das minhas mensagens: muda quando o outro recebe ou lê. */

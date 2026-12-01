@@ -20,8 +20,14 @@ sap.ui.define(["sap/base/Log", "../../model/formatter", "../../util/errors"], fu
   const RECEIPT_DEBOUNCE_MS = 300;
   /** Campos que mudam quando alguém abre uma visualização única (relidos só na mensagem afetada). */
   const VIEW_ONCE_FIELDS = ["ViewedByMe", "ViewCount", "IsExpired"];
+  /** Prévia de link: pode nascer ou sumir quando o texto muda ou alguém tira a prévia (relida só na mensagem afetada). */
+  const LINK_PREVIEW_FIELDS = [{
+    $NavigationPropertyPath: "LinkPreview"
+  }, "LinkPreviewDisabled"];
   /** Campos que mudam quando alguém edita o texto ou a legenda (relidos só na mensagem afetada). */
-  const EDIT_FIELDS = ["Text", "EditedAt", "CanEdit"];
+  const EDIT_FIELDS = ["Text", "EditedAt", "CanEdit", ...LINK_PREVIEW_FIELDS];
+  /** Campos que mudam ao fixar ou desafixar: o alfinete e se eu ainda posso fixar. */
+  const PIN_FIELDS = ["PinnedAt", "CanPin"];
   /** Campos que mudam quando alguém reage à mensagem: a minha reação e os contadores dos chips. */
   const REACTION_FIELDS = ["MyReaction", {
     $NavigationPropertyPath: "ReactionCounts"
@@ -810,7 +816,9 @@ sap.ui.define(["sap/base/Log", "../../model/formatter", "../../util/errors"], fu
     }
   }
   MessagesSection.VIEW_ONCE_FIELDS = VIEW_ONCE_FIELDS;
+  MessagesSection.LINK_PREVIEW_FIELDS = LINK_PREVIEW_FIELDS;
   MessagesSection.EDIT_FIELDS = EDIT_FIELDS;
+  MessagesSection.PIN_FIELDS = PIN_FIELDS;
   MessagesSection.REACTION_FIELDS = REACTION_FIELDS;
   return MessagesSection;
 });

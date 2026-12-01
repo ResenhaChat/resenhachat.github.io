@@ -370,6 +370,14 @@ export default class MessageActionsSection {
             return this.offersReactions(context);
         }
 
+        if (item === this.controller.byId("messageMenuPin")) {
+            return this.offersPin(context);
+        }
+
+        if (item === this.controller.byId("messageMenuRemovePreview")) {
+            return this.offersRemovePreview(context);
+        }
+
         return this.offersCopy(context);
     }
 
@@ -386,6 +394,20 @@ export default class MessageActionsSection {
     /** Reações de outra pessoa só aparecem quando há alguma reação para ver. */
     private offersReactions(context: Context): boolean {
         return this.isLive(context) && !this.isMine(context) && ((context.getObject("ReactionCounts") as unknown[] | undefined)?.length ?? 0) > 0;
+    }
+
+    /** Fixar é decisão do servidor (CanPin); mensagem apagada ou aviso do sistema não se fixa. */
+    private offersPin(context: Context): boolean {
+        return this.isLive(context) && context.getProperty("CanPin") === true;
+    }
+
+    /** Só a prévia da minha mensagem sai pelo menu: a de outra pessoa não é minha para tirar. */
+    private offersRemovePreview(context: Context): boolean {
+        return this.isLive(context) && this.isMine(context) && formatter.hasLinkPreview(
+            context.getProperty("LinkPreview/ID") as string | null,
+            context.getProperty("LinkPreview/Status") as string | null,
+            context.getProperty("DeletedAt") as string | null
+        );
     }
 
     private isLive(context: Context): boolean {
@@ -456,6 +478,7 @@ export default class MessageActionsSection {
         };
 
         this.clearReply();
+        this.controller.linkPreview.reset();
         ui.setProperty("/editing", editing);
         ui.setProperty("/draft", text);
         this.focusInput();
@@ -469,6 +492,7 @@ export default class MessageActionsSection {
         if (editing) {
             ui.setProperty("/draft", editing.draftBeforeEdit);
             ui.setProperty("/editing", null);
+            this.controller.linkPreview.onDraftChange(this.controller.getOpenConversationId());
         }
     }
 

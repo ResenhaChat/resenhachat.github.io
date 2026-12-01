@@ -175,7 +175,7 @@ sap.ui.define(["sap/ui/core/Fragment", "sap/ui/model/Filter", "sap/ui/model/Filt
     /** Opções na ordem de exibição: "@todos" (se visível) e depois os membros. */
     entries() {
       const all = this.controller.getUiModel().getProperty("/mentionAllVisible") === true ? [this.getAllItem()] : [];
-      return [...all, ...this.getMemberList().getItems()];
+      return [...all, ...(this.getMemberList()?.getItems() ?? [])];
     }
     paintHighlight() {
       const entries = this.entries();
@@ -260,11 +260,13 @@ sap.ui.define(["sap/ui/core/Fragment", "sap/ui/model/Filter", "sap/ui/model/Filt
     getAllItem() {
       return this.controller.getFragmentControl("mentionAllItem");
     }
+
+    /** O fragmento do autocompletar só existe depois da primeira abertura. */
     getMemberList() {
       return this.controller.getFragmentControl("mentionList");
     }
     getMemberBinding() {
-      return this.getMemberList().getBinding("items");
+      return this.getMemberList()?.getBinding("items");
     }
   }
   return MentionSection;

@@ -1,2 +1,2 @@
-sap.ui.define([],function(){"use strict";function r(r){return r?.status===401}function t(r){return r?.status===404}function n(r){return r?.status===410}function u(r){return r?.name==="AbortError"}function e(r){return r?.message??""}var o={__esModule:true};o.isUnauthorized=r;o.isNotFound=t;o.isGone=n;o.isAbortError=u;o.errorDetail=e;return o});
+sap.ui.define([],function(){"use strict";function t(t){return t?.status===401}function r(t){return t?.status===404}function n(t){return t?.status===409}function u(t){return t?.status===410}function e(t){return t?.name==="AbortError"}function s(t){return t?.message??""}var i={__esModule:true};i.isUnauthorized=t;i.isNotFound=r;i.isConflict=n;i.isGone=u;i.isAbortError=e;i.errorDetail=s;return i});
 //# sourceMappingURL=errors.js.map

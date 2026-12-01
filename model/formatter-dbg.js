@@ -139,6 +139,20 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig", "../uti
       height: Math.round(height * scale)
     };
   }
+  function hostOf(url) {
+    try {
+      return new URL(url ?? "").hostname;
+    } catch {
+      return "";
+    }
+  }
+  function isHttpUrl(url) {
+    try {
+      return ["http:", "https:"].includes(new URL(url ?? "").protocol);
+    } catch {
+      return false;
+    }
+  }
   function playerOf(messageId, players) {
     return (messageId ? players?.[messageId] : undefined) ?? IDLE_PLAYER;
   }
@@ -330,6 +344,44 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig", "../uti
     /** Cor de acento do autor citado; sempre texto (o CustomData exige string), vazio quando não é resposta. */
     quoteAccent(replyToId, senderId) {
       return replyToId ? formatter.accentIndex(senderId) : "";
+    },
+    /** Fixada: o alfinete da bolha e o rótulo do menu seguem PinnedAt. */
+    isPinned(pinnedAt) {
+      return !!pinnedAt;
+    },
+    pinMenuLabel(pinnedAt) {
+      return getText(pinnedAt ? "menuUnpin" : "menuPin");
+    },
+    pinMenuIcon(pinnedAt) {
+      return pinnedAt ? "sap-icon://pushpin-off" : "sap-icon://pushpin-on";
+    },
+    /** "1 de 3": posição da fixada mostrada e quantas há. */
+    pinnedCount(index, total) {
+      return getText("pinnedCount", [index + 1, total]);
+    },
+    /** Cartão da bolha: só com prévia pronta (Status Ok) e mensagem que não foi apagada. */
+    hasLinkPreview(linkPreviewId, status, deletedAt) {
+      return !!linkPreviewId && status === "Ok" && !toDate(deletedAt);
+    },
+    /** A prévia do expand traz ImageMimeType (HasImage é virtual e só vem na função PreviewLink). */
+    hasImage(imageMimeType) {
+      return !!imageMimeType;
+    },
+    /** Imagem da prévia pelo stream de LinkPreviews com o token de mídia; sem imagem não há URL. */
+    linkPreviewImageSrc(linkPreviewId, imageMimeType, mediaToken) {
+      return linkPreviewId && imageMimeType ? mediaUrl(`LinkPreviews(${linkPreviewId})/Image`, mediaToken) : undefined;
+    },
+    /** Link da bolha só vai para o href se for http(s); qualquer outro esquema vira vazio. */
+    safeHttpUrl(url) {
+      return isHttpUrl(url) ? url ?? "" : "";
+    },
+    /** Título da prévia ou, sem título, a própria URL. */
+    linkPreviewTitle(title, url) {
+      return title || url || "";
+    },
+    /** Site da prévia: o nome do site ou, sem ele, o domínio da URL. */
+    linkPreviewSite(siteName, url) {
+      return siteName || hostOf(url);
     },
     /** Sem a barra de gravação aberta, o composer aparece conforme a permissão de postar. */
     composerVisible(onlyAdminsCanPost, role, recording) {

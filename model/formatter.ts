@@ -151,6 +151,22 @@ function mediaBox(width: number | null | undefined, height: number | null | unde
     return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
+function hostOf(url: string | null | undefined): string {
+    try {
+        return new URL(url ?? "").hostname;
+    } catch {
+        return "";
+    }
+}
+
+function isHttpUrl(url: string | null | undefined): boolean {
+    try {
+        return ["http:", "https:"].includes(new URL(url ?? "").protocol);
+    } catch {
+        return false;
+    }
+}
+
 function playerOf(messageId: string | null | undefined, players: PlayerMap): AudioPlayerState {
     return (messageId ? players?.[messageId] : undefined) ?? IDLE_PLAYER;
 }
@@ -393,6 +409,54 @@ const formatter = {
     /** Cor de acento do autor citado; sempre texto (o CustomData exige string), vazio quando não é resposta. */
     quoteAccent(replyToId: string | null | undefined, senderId: string | null | undefined): string {
         return replyToId ? formatter.accentIndex(senderId) : "";
+    },
+
+    /** Fixada: o alfinete da bolha e o rótulo do menu seguem PinnedAt. */
+    isPinned(pinnedAt: string | null | undefined): boolean {
+        return !!pinnedAt;
+    },
+
+    pinMenuLabel(pinnedAt: string | null | undefined): string {
+        return getText(pinnedAt ? "menuUnpin" : "menuPin");
+    },
+
+    pinMenuIcon(pinnedAt: string | null | undefined): string {
+        return pinnedAt ? "sap-icon://pushpin-off" : "sap-icon://pushpin-on";
+    },
+
+    /** "1 de 3": posição da fixada mostrada e quantas há. */
+    pinnedCount(index: number, total: number): string {
+        return getText("pinnedCount", [index + 1, total]);
+    },
+
+    /** Cartão da bolha: só com prévia pronta (Status Ok) e mensagem que não foi apagada. */
+    hasLinkPreview(linkPreviewId: string | null | undefined, status: string | null | undefined, deletedAt: DateLike): boolean {
+        return !!linkPreviewId && status === "Ok" && !toDate(deletedAt);
+    },
+
+    /** A prévia do expand traz ImageMimeType (HasImage é virtual e só vem na função PreviewLink). */
+    hasImage(imageMimeType: string | null | undefined): boolean {
+        return !!imageMimeType;
+    },
+
+    /** Imagem da prévia pelo stream de LinkPreviews com o token de mídia; sem imagem não há URL. */
+    linkPreviewImageSrc(linkPreviewId: string | null | undefined, imageMimeType: string | boolean | null | undefined, mediaToken: string | null | undefined): string | undefined {
+        return linkPreviewId && imageMimeType ? mediaUrl(`LinkPreviews(${linkPreviewId})/Image`, mediaToken) : undefined;
+    },
+
+    /** Link da bolha só vai para o href se for http(s); qualquer outro esquema vira vazio. */
+    safeHttpUrl(url: string | null | undefined): string {
+        return isHttpUrl(url) ? url ?? "" : "";
+    },
+
+    /** Título da prévia ou, sem título, a própria URL. */
+    linkPreviewTitle(title: string | null | undefined, url: string | null | undefined): string {
+        return title || url || "";
+    },
+
+    /** Site da prévia: o nome do site ou, sem ele, o domínio da URL. */
+    linkPreviewSite(siteName: string | null | undefined, url: string | null | undefined): string {
+        return siteName || hostOf(url);
     },
 
     /** Sem a barra de gravação aberta, o composer aparece conforme a permissão de postar. */

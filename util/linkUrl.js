@@ -1,0 +1,2 @@
+sap.ui.define([],function(){"use strict";const e=/https?:\/\/[^\s<>"']+/i;const t=/[.,;:!?)\]}]+$/;function n(n){const r=e.exec(n??"");return r?.[0].replace(t,"")||undefined}var r={__esModule:true};r.firstUrl=n;return r});
+//# sourceMappingURL=linkUrl.js.map

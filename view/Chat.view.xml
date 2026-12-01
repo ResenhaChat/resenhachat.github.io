@@ -241,6 +241,41 @@
                         class="rsRoundBtn" press=".details.onOpen" />
                 </HBox>
 
+                <VBox id="pinnedBar" class="rsPinnedBar" renderType="Bare" visible="{= ${ui>/pinned/total} > 0 }">
+                    <core:InvisibleText id="pinnedListLabel" text="{i18n>pinnedLabel}" />
+                    <List id="pinnedList" class="rsPinnedList" showSeparators="None" mode="None" noDataText=" "
+                        ariaLabelledBy="pinnedListLabel"
+                        updateFinished=".pinned.onUpdateFinished"
+                        items="{
+                            path: '/Messages',
+                            suspended: true,
+                            parameters: {
+                                $select: 'ID,Text,Kind,DeletedAt,IsViewOnce,PinnedAt,CanPin',
+                                $expand: 'Sender($select=DisplayName),Attachment($select=FileName)',
+                                $orderby: 'PinnedAt desc,ID desc'
+                            }
+                        }">
+                        <CustomListItem type="Active" class="rsPinnedItem" press=".pinned.onOpen">
+                            <HBox class="rsPinnedRow" renderType="Bare" alignItems="Center">
+                                <core:Icon src="sap-icon://pushpin-on" decorative="true" class="rsPinnedIcon" />
+                                <VBox class="rsPinnedBody" renderType="Bare">
+                                    <HBox class="rsPinnedHead" renderType="Bare" justifyContent="SpaceBetween">
+                                        <Text class="rsPinnedLabel" text="{i18n>pinnedLabel}" maxLines="1" />
+                                        <Text class="rsPinnedCount" text="{ui>/pinned/label}" />
+                                    </HBox>
+                                    <HBox class="rsPinnedLine" renderType="Bare">
+                                        <Text class="rsPinnedSender" text="{Sender/DisplayName}" maxLines="1" />
+                                        <Text class="rsPinnedText" maxLines="1"
+                                            text="{parts: [{path: 'Kind', targetType: 'any'}, {path: 'Text', targetType: 'any'}, {path: 'Attachment/FileName', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}, {path: 'IsViewOnce', targetType: 'any'}], formatter: '.formatter.replySnippet'}" />
+                                    </HBox>
+                                </VBox>
+                                <Button class="rsRoundBtn rsPinnedUnpin" type="Transparent" icon="sap-icon://decline"
+                                    tooltip="{i18n>unpin}" visible="{= ${CanPin} === true }" press=".pinned.onUnpin" />
+                            </HBox>
+                        </CustomListItem>
+                    </List>
+                </VBox>
+
                 <VBox id="conversationSearchBar" class="rsSearchBar" renderType="Bare" visible="{ui>/search/open}">
                     <HBox class="rsSearchRow" renderType="Bare" alignItems="Center">
                         <SearchField id="conversationSearchField" class="rsSearchField" width="100%" placeholder="{i18n>searchInConversation}"
@@ -284,9 +319,9 @@
                             path: 'Messages',
                             parameters: {
                                 $$ownRequest: true,
-                                $select: 'CanEdit,CanDelete,MyReaction,ReceiptStatus,MentionsMe',
+                                $select: 'CanEdit,CanDelete,MyReaction,ReceiptStatus,MentionsMe,CanPin,PinnedAt,LinkPreviewDisabled',
                                 $orderby: 'createdAt desc,ID desc',
-                                $expand: 'Sender($select=ID,DisplayName,Username,AvatarMimeType,AvatarVersion),Attachment($select=ID,Kind,MimeType,FileName,Size,Width,Height,DurationSeconds,ThumbnailMimeType),Conversation($select=Kind),ReactionCounts($orderby=Count desc,Emoji)'
+                                $expand: 'Sender($select=ID,DisplayName,Username,AvatarMimeType,AvatarVersion),Attachment($select=ID,Kind,MimeType,FileName,Size,Width,Height,DurationSeconds,ThumbnailMimeType),Conversation($select=Kind),ReactionCounts($orderby=Count desc,Emoji),LinkPreview($select=ID,Url,Title,Description,SiteName,Status,ImageMimeType)'
                             },
                             events: { dataReceived: '.onDataReceived' }
                         }">
@@ -394,9 +429,26 @@
                                                 htmlText="{parts: [{path: 'Text', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.messageHtml'}"
                                                 convertLinksToAnchorTags="ProtocolOnly" />
                                         </HBox>
+                                        <VBox class="rsLinkPreview" renderType="Bare"
+                                            visible="{parts: [{path: 'LinkPreview/ID', targetType: 'any'}, {path: 'LinkPreview/Status', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.hasLinkPreview'}">
+                                            <Image class="rsLinkPreviewImage" densityAware="false"
+                                                visible="{path: 'LinkPreview/ImageMimeType', targetType: 'any', formatter: '.formatter.hasImage'}"
+                                                src="{parts: [{path: 'LinkPreview/ID', targetType: 'any'}, {path: 'LinkPreview/ImageMimeType', targetType: 'any'}, {path: 'session>/mediaToken'}], formatter: '.formatter.linkPreviewImageSrc'}" />
+                                            <VBox class="rsLinkPreviewBody" renderType="Bare">
+                                                <Link class="rsLinkPreviewTitle" wrapping="true" target="_blank"
+                                                    href="{path: 'LinkPreview/Url', targetType: 'any', formatter: '.formatter.safeHttpUrl'}" validateUrl="true"
+                                                    text="{parts: [{path: 'LinkPreview/Title', targetType: 'any'}, {path: 'LinkPreview/Url', targetType: 'any'}], formatter: '.formatter.linkPreviewTitle'}" />
+                                                <Text class="rsLinkPreviewDesc" maxLines="2" text="{LinkPreview/Description}" />
+                                                <Text class="rsLinkPreviewSite" maxLines="1"
+                                                    text="{parts: [{path: 'LinkPreview/SiteName', targetType: 'any'}, {path: 'LinkPreview/Url', targetType: 'any'}], formatter: '.formatter.linkPreviewSite'}" />
+                                            </VBox>
+                                        </VBox>
                                         <HBox class="rsMeta" renderType="Bare" justifyContent="End" alignItems="Center">
                                             <Text class="rsEdited" text="{i18n>edited}"
                                                 visible="{parts: [{path: 'EditedAt', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isEdited'}" />
+                                            <core:Icon src="sap-icon://pushpin-on" decorative="false" class="rsPinnedMark"
+                                                tooltip="{i18n>pinnedLabel}"
+                                                visible="{path: 'PinnedAt', targetType: 'any', formatter: '.formatter.isPinned'}" />
                                             <Text class="rsTime" text="{path: 'createdAt', targetType: 'any', formatter: '.formatter.time'}" />
                                             <Text class="rsTick" text="{path: 'ReceiptStatus', targetType: 'any', formatter: '.formatter.receiptGlyph'}"
                                                 visible="{path: 'ReceiptStatus', targetType: 'any', formatter: '.formatter.hasReceipt'}"
@@ -450,6 +502,20 @@
                     </VBox>
                     <Button id="editCancelButton" class="rsRoundBtn" type="Transparent" icon="sap-icon://decline"
                         tooltip="{i18n>cancelEdit}" press=".messageActions.onCancelEdit" />
+                </HBox>
+                <HBox id="linkPreviewCard" class="rsComposerBar rsLinkPreviewCard" renderType="Bare" alignItems="Center"
+                    visible="{ui>/linkPreview/visible}">
+                    <Image class="rsLinkPreviewImage" densityAware="false" error=".linkPreview.onImageError"
+                        visible="{= ${ui>/linkPreview/hasImage} &amp;&amp; !${ui>/linkPreview/loading} }"
+                        src="{parts: [{path: 'ui>/linkPreview/id'}, {path: 'ui>/linkPreview/hasImage'}, {path: 'session>/mediaToken'}], formatter: '.formatter.linkPreviewImageSrc'}" />
+                    <VBox class="rsLinkPreviewBody" renderType="Bare">
+                        <Text class="rsLinkPreviewLoading" text="{i18n>previewLoading}" visible="{ui>/linkPreview/loading}" />
+                        <Text class="rsLinkPreviewTitle" maxLines="1" text="{ui>/linkPreview/title}" visible="{= !${ui>/linkPreview/loading} }" />
+                        <Text class="rsLinkPreviewDesc" maxLines="2" text="{ui>/linkPreview/description}" visible="{= !${ui>/linkPreview/loading} }" />
+                        <Text class="rsLinkPreviewSite" maxLines="1" text="{ui>/linkPreview/site}" visible="{= !${ui>/linkPreview/loading} }" />
+                    </VBox>
+                    <Button id="linkPreviewDismissButton" class="rsRoundBtn" type="Transparent" icon="sap-icon://decline"
+                        tooltip="{i18n>previewDismiss}" press=".linkPreview.onDismiss" />
                 </HBox>
                 <HBox id="composer" class="rsComposer" renderType="Bare" alignItems="End"
                     visible="{parts: [{path: 'OnlyAdminsCanPost', targetType: 'any'}, {path: 'MyRole', targetType: 'any'}, {path: 'ui>/recorder/active'}], formatter: '.formatter.composerVisible'}">
@@ -508,8 +574,11 @@
                 <MenuItem id="messageMenuEdit" text="{i18n>menuEdit}" icon="sap-icon://edit" press=".messageActions.onEdit" />
                 <MenuItem id="messageMenuCopy" text="{i18n>menuCopy}" icon="sap-icon://copy" press=".messageActions.onCopy" />
                 <MenuItem id="messageMenuForward" text="{i18n>menuForward}" icon="sap-icon://forward" press=".messageActions.onForward" />
+                <MenuItem id="messageMenuPin" text="{path: 'PinnedAt', targetType: 'any', formatter: '.formatter.pinMenuLabel'}"
+                    icon="{path: 'PinnedAt', targetType: 'any', formatter: '.formatter.pinMenuIcon'}" press=".pinned.onMenuPin" />
                 <MenuItem id="messageMenuInfo" text="{i18n>menuInfo}" icon="sap-icon://hint" press=".messageActions.onInfo" />
                 <MenuItem id="messageMenuReactions" text="{i18n>menuReactions}" icon="sap-icon://add-favorite" press=".messageActions.onReactions" />
+                <MenuItem id="messageMenuRemovePreview" text="{i18n>menuRemovePreview}" icon="sap-icon://decline" press=".linkPreview.onRemoveFromMenu" />
                 <MenuItem id="messageMenuDelete" text="{i18n>menuDelete}" icon="sap-icon://delete" startsSection="true" press=".messageActions.onDelete" />
             </Menu>
 

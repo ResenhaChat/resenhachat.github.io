@@ -19,6 +19,7 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/model/json/JSONModel", "sap/ui
   const listenOpenConversation = ___util_push["listenOpenConversation"];
   const registerServiceWorker = ___util_push["registerServiceWorker"];
   const rememberPendingInvite = ___util_invite["rememberPendingInvite"];
+  /** Cartão de prévia do composer: estado de UI da URL do rascunho (a prévia vem da função PreviewLink). */
   /** Alvo de um pulo pedido antes da conversa abrir (busca global). */
   const LOGIN_HASH = "/login";
   const CONVERSATION_HASH = /^#\/c\/[^/?]+/;
@@ -151,6 +152,22 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/model/json/JSONModel", "sap/ui
         mentionAllVisible: false,
         showScrollEnd: false,
         jumpTarget: null,
+        pinned: {
+          index: 0,
+          total: 0,
+          label: ""
+        },
+        linkPreview: {
+          visible: false,
+          loading: false,
+          url: "",
+          id: "",
+          title: "",
+          description: "",
+          site: "",
+          hasImage: false
+        },
+        linkPreviewDismissed: {},
         login: {
           mode: "login",
           login: "",

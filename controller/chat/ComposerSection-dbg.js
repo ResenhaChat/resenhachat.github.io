@@ -45,11 +45,13 @@ sap.ui.define([], function () {
       const ui = this.controller.getUiModel();
       this.controller.messageActions.resetForConversation();
       this.controller.mention.dismiss();
+      this.controller.linkPreview.reset();
       if (this.currentConversationId) {
         ui.setProperty(`/drafts/${this.currentConversationId}`, ui.getProperty("/draft"));
       }
       this.currentConversationId = conversationId;
       ui.setProperty("/draft", ui.getProperty(`/drafts/${conversationId}`) ?? "");
+      this.controller.linkPreview.onDraftChange(conversationId);
     }
     onLiveChange = () => {
       const draft = this.controller.getUiModel().getProperty("/draft");
@@ -57,6 +59,7 @@ sap.ui.define([], function () {
         this.controller.getRealtime().sendTyping(this.currentConversationId);
       }
       this.controller.mention.onDraftChange();
+      this.controller.linkPreview.onDraftChange(this.currentConversationId);
     };
     onSend = async () => {
       if (this.controller.getUiModel().getProperty("/editing")) {
@@ -86,8 +89,10 @@ sap.ui.define([], function () {
       }
       ui.setProperty("/sending", true);
       try {
-        await this.controller.getChatService().sendMessage(conversationId, text, replyToId);
+        await this.controller.getChatService().sendMessage(conversationId, text, replyToId, undefined, undefined, this.controller.linkPreview.sendOption(conversationId, text));
         ui.setProperty("/draft", "");
+        this.controller.linkPreview.forgetDismissal(conversationId);
+        this.controller.linkPreview.reset();
         this.controller.messageActions.forgetSentReply(replyToId);
         this.controller.messages.refreshMessages();
         this.controller.conversations.refresh();

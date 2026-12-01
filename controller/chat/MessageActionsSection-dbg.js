@@ -294,6 +294,12 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
       if (item === this.controller.byId("messageMenuReactions")) {
         return this.offersReactions(context);
       }
+      if (item === this.controller.byId("messageMenuPin")) {
+        return this.offersPin(context);
+      }
+      if (item === this.controller.byId("messageMenuRemovePreview")) {
+        return this.offersRemovePreview(context);
+      }
       return this.offersCopy(context);
     }
 
@@ -310,6 +316,16 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
     /** Reações de outra pessoa só aparecem quando há alguma reação para ver. */
     offersReactions(context) {
       return this.isLive(context) && !this.isMine(context) && (context.getObject("ReactionCounts")?.length ?? 0) > 0;
+    }
+
+    /** Fixar é decisão do servidor (CanPin); mensagem apagada ou aviso do sistema não se fixa. */
+    offersPin(context) {
+      return this.isLive(context) && context.getProperty("CanPin") === true;
+    }
+
+    /** Só a prévia da minha mensagem sai pelo menu: a de outra pessoa não é minha para tirar. */
+    offersRemovePreview(context) {
+      return this.isLive(context) && this.isMine(context) && formatter.hasLinkPreview(context.getProperty("LinkPreview/ID"), context.getProperty("LinkPreview/Status"), context.getProperty("DeletedAt"));
     }
     isLive(context) {
       return formatter.isReplyable(context.getProperty("Kind"), context.getProperty("DeletedAt"));
@@ -369,6 +385,7 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
         draftBeforeEdit: current?.draftBeforeEdit ?? ui.getProperty("/draft")
       };
       this.clearReply();
+      this.controller.linkPreview.reset();
       ui.setProperty("/editing", editing);
       ui.setProperty("/draft", text);
       this.focusInput();
@@ -381,6 +398,7 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
       if (editing) {
         ui.setProperty("/draft", editing.draftBeforeEdit);
         ui.setProperty("/editing", null);
+        this.controller.linkPreview.onDraftChange(this.controller.getOpenConversationId());
       }
     }
 

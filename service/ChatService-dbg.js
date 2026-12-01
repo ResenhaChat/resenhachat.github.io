@@ -7,6 +7,8 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (
 
   /** Função MessageReceipts: só o remetente; em canal Items vem vazio e valem só as contagens. */
 
+  /** Prévia de link (função PreviewLink e MessagePreview da mensagem). Status Failed: não há prévia para mostrar. */
+
   /** Update group das linhas de Members (fixar, silenciar, arquivar). */
   const MEMBERSHIP_GROUP = "membership";
 
@@ -16,8 +18,8 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (
       this.model = model;
     }
 
-    /** Com UploadId, Text é a legenda opcional: sem legenda o parâmetro é omitido. IsViewOnce só vale com mídia sem legenda. */
-    async sendMessage(ConversationId, Text, ReplyToId, UploadId, IsViewOnce) {
+    /** Com UploadId, Text é a legenda opcional: sem legenda o parâmetro é omitido. IsViewOnce só vale com mídia sem legenda. LinkPreview false não gera prévia. */
+    async sendMessage(ConversationId, Text, ReplyToId, UploadId, IsViewOnce, LinkPreview) {
       const operation = this.model.bindContext("/SendMessage(...)");
       operation.setParameter("Conversation_ID", ConversationId);
       if (Text) {
@@ -31,6 +33,9 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (
       }
       if (IsViewOnce) {
         operation.setParameter("IsViewOnce", true);
+      }
+      if (LinkPreview === false) {
+        operation.setParameter("LinkPreview", false);
       }
       await operation.invoke();
     }
@@ -64,6 +69,32 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (
     async deleteMessage(Message_ID) {
       await this.invoke("DeleteMessage", {
         Message_ID
+      });
+    }
+
+    /** Fixa a mensagem na conversa; o servidor responde 409 quando já há o máximo de fixadas. */
+    async pinMessage(Message_ID) {
+      await this.invoke("PinMessage", {
+        Message_ID
+      });
+    }
+    async unpinMessage(Message_ID) {
+      await this.invoke("UnpinMessage", {
+        Message_ID
+      });
+    }
+
+    /** Tira a prévia de link de uma mensagem minha; o servidor não gera outra para ela. */
+    async removeLinkPreview(Message_ID) {
+      await this.invoke("RemoveLinkPreview", {
+        Message_ID
+      });
+    }
+
+    /** Prévia da URL para o composer (função); Status Failed quer dizer sem prévia. */
+    async previewLink(Url) {
+      return this.invokeWithResult("PreviewLink", {
+        Url
       });
     }
 

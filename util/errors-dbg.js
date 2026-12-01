@@ -8,6 +8,11 @@ sap.ui.define([], function () {
     return error?.status === 404;
   }
 
+  /** 409: limite de fixadas atingido (ou outro conflito de estado). */
+  function isConflict(error) {
+    return error?.status === 409;
+  }
+
   /** 410: visualização única já aberta por quem pediu. */
   function isGone(error) {
     return error?.status === 410;
@@ -25,6 +30,7 @@ sap.ui.define([], function () {
   };
   __exports.isUnauthorized = isUnauthorized;
   __exports.isNotFound = isNotFound;
+  __exports.isConflict = isConflict;
   __exports.isGone = isGone;
   __exports.isAbortError = isAbortError;
   __exports.errorDetail = errorDetail;

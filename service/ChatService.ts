@@ -67,6 +67,17 @@ export interface GroupInvitePreview {
     ExpiresAt?: string;
 }
 
+/** Prévia de link (função PreviewLink e MessagePreview da mensagem). Status Failed: não há prévia para mostrar. */
+export interface LinkPreviewInfo {
+    ID: string;
+    Url: string;
+    Title: string | null;
+    Description: string | null;
+    SiteName: string | null;
+    HasImage: boolean;
+    Status: "Ok" | "Failed";
+}
+
 export interface GroupInviteCreated {
     ID?: string;
     Token?: string;
@@ -82,8 +93,8 @@ export default class ChatService {
 
     public constructor(private readonly model: ODataModel) { }
 
-    /** Com UploadId, Text é a legenda opcional: sem legenda o parâmetro é omitido. IsViewOnce só vale com mídia sem legenda. */
-    public async sendMessage(ConversationId: string, Text: string | undefined, ReplyToId?: string, UploadId?: string, IsViewOnce?: boolean): Promise<void> {
+    /** Com UploadId, Text é a legenda opcional: sem legenda o parâmetro é omitido. IsViewOnce só vale com mídia sem legenda. LinkPreview false não gera prévia. */
+    public async sendMessage(ConversationId: string, Text: string | undefined, ReplyToId?: string, UploadId?: string, IsViewOnce?: boolean, LinkPreview?: boolean): Promise<void> {
         const operation = this.model.bindContext("/SendMessage(...)");
 
         operation.setParameter("Conversation_ID", ConversationId);
@@ -102,6 +113,10 @@ export default class ChatService {
 
         if (IsViewOnce) {
             operation.setParameter("IsViewOnce", true);
+        }
+
+        if (LinkPreview === false) {
+            operation.setParameter("LinkPreview", false);
         }
 
         await operation.invoke();
@@ -133,6 +148,25 @@ export default class ChatService {
     /** Apaga para todos (remetente, dono ou admin): texto e anexo somem para todos os membros. */
     public async deleteMessage(Message_ID: string): Promise<void> {
         await this.invoke("DeleteMessage", { Message_ID });
+    }
+
+    /** Fixa a mensagem na conversa; o servidor responde 409 quando já há o máximo de fixadas. */
+    public async pinMessage(Message_ID: string): Promise<void> {
+        await this.invoke("PinMessage", { Message_ID });
+    }
+
+    public async unpinMessage(Message_ID: string): Promise<void> {
+        await this.invoke("UnpinMessage", { Message_ID });
+    }
+
+    /** Tira a prévia de link de uma mensagem minha; o servidor não gera outra para ela. */
+    public async removeLinkPreview(Message_ID: string): Promise<void> {
+        await this.invoke("RemoveLinkPreview", { Message_ID });
+    }
+
+    /** Prévia da URL para o composer (função); Status Failed quer dizer sem prévia. */
+    public async previewLink(Url: string): Promise<LinkPreviewInfo> {
+        return this.invokeWithResult<LinkPreviewInfo>("PreviewLink", { Url });
     }
 
     /** Reação própria da mensagem: emoji vazio remove. Uma reação por pessoa, o servidor troca a anterior. */
