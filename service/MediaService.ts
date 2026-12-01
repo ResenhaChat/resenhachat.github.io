@@ -19,6 +19,7 @@ export interface UploadMeta {
 export interface MediaMessage {
     caption: string;
     viewOnce: boolean;
+    replyToId?: string;
 }
 
 export type ProgressHandler = (fraction: number) => void;
@@ -83,7 +84,7 @@ export default class MediaService {
             throw abortError();
         }
 
-        await this.chatService.sendMessage(conversationId, message.caption || undefined, undefined, uploadId, message.viewOnce);
+        await this.chatService.sendMessage(conversationId, message.caption || undefined, message.replyToId, uploadId, message.viewOnce);
     }
 
     public uploadThumbnail(uploadId: string, thumbnail: Blob, signal?: AbortSignal): Promise<void> {

@@ -87,6 +87,7 @@ sap.ui.define(["../../util/audioRecorder", "../../util/errors"], function (__Aud
         return;
       }
       const abort = new AbortController();
+      const replyToId = this.controller.messageActions.getReplyId();
       this.uploadAbort = abort;
       this.setRecorder({
         live: false,
@@ -95,8 +96,9 @@ sap.ui.define(["../../util/audioRecorder", "../../util/errors"], function (__Aud
       });
       this.announce("uploading");
       try {
-        await this.upload(recording, abort.signal);
+        await this.upload(recording, replyToId, abort.signal);
         this.close();
+        this.controller.messageActions.forgetSentReply(replyToId);
         this.controller.messages.refreshMessages();
         this.controller.conversations.refresh();
       } catch (error) {
@@ -152,7 +154,7 @@ sap.ui.define(["../../util/audioRecorder", "../../util/errors"], function (__Aud
     }
 
     /** Upload Kind Audio com a duração medida; a conversa é a de início da gravação. */
-    async upload(recording, signal) {
+    async upload(recording, replyToId, signal) {
       const conversationId = this.recordingConversationId;
       const media = this.controller.getAppComponent().getMediaService();
       const viewOnce = this.controller.getUiModel().getProperty("/recorder/viewOnce") === true;
@@ -166,7 +168,8 @@ sap.ui.define(["../../util/audioRecorder", "../../util/errors"], function (__Aud
       }, fraction => this.reportUploadProgress(fraction), signal);
       await media.sendUploaded(conversationId, uploadId, {
         caption: "",
-        viewOnce
+        viewOnce,
+        replyToId
       }, signal);
     }
     close() {

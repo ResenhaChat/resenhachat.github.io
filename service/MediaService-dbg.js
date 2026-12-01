@@ -62,7 +62,7 @@ sap.ui.define(["../auth/RuntimeConfig", "../util/errors"], function (___auth_Run
       if (signal?.aborted) {
         throw abortError();
       }
-      await this.chatService.sendMessage(conversationId, message.caption || undefined, undefined, uploadId, message.viewOnce);
+      await this.chatService.sendMessage(conversationId, message.caption || undefined, message.replyToId, uploadId, message.viewOnce);
     }
     uploadThumbnail(uploadId, thumbnail, signal) {
       return this.request("PUT", `Uploads(${uploadId})/Thumbnail`, thumbnail, THUMBNAIL_MIME, undefined, signal);

@@ -129,6 +129,8 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/model/json/JSONModel", "sap/ui
         showArchived: false,
         detailsDirty: false,
         dragging: false,
+        reply: null,
+        editing: null,
         recorder: {
           active: false,
           starting: false,

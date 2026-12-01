@@ -1,4 +1,4 @@
-sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection", "./chat/MessagesSection", "./chat/ComposerSection", "./chat/ProfileSection", "./chat/OnlineSection", "./chat/InstallSection", "./chat/NotificationsSection", "./chat/ConversationActionsSection", "./chat/NewChatSection", "./chat/NewConversationSection", "./chat/ExploreChannelsSection", "./chat/MembersSection", "./chat/DetailsSection", "./chat/InviteSection", "./chat/MediaSection", "./chat/PdfViewerSection", "./chat/AudioSection", "./chat/AudioPlayerSection", "./chat/ViewOnceSection", "../util/errors"], function (__BaseController, Device, __ConversationsSection, __MessagesSection, __ComposerSection, __ProfileSection, __OnlineSection, __InstallSection, __NotificationsSection, __ConversationActionsSection, __NewChatSection, __NewConversationSection, __ExploreChannelsSection, __MembersSection, __DetailsSection, __InviteSection, __MediaSection, __PdfViewerSection, __AudioSection, __AudioPlayerSection, __ViewOnceSection, ___util_errors) {
+sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection", "./chat/MessagesSection", "./chat/ComposerSection", "./chat/ProfileSection", "./chat/OnlineSection", "./chat/InstallSection", "./chat/NotificationsSection", "./chat/ConversationActionsSection", "./chat/NewChatSection", "./chat/NewConversationSection", "./chat/ExploreChannelsSection", "./chat/MembersSection", "./chat/DetailsSection", "./chat/InviteSection", "./chat/MediaSection", "./chat/PdfViewerSection", "./chat/AudioSection", "./chat/AudioPlayerSection", "./chat/ViewOnceSection", "./chat/MessageActionsSection", "../util/errors"], function (__BaseController, Device, __ConversationsSection, __MessagesSection, __ComposerSection, __ProfileSection, __OnlineSection, __InstallSection, __NotificationsSection, __ConversationActionsSection, __NewChatSection, __NewConversationSection, __ExploreChannelsSection, __MembersSection, __DetailsSection, __InviteSection, __MediaSection, __PdfViewerSection, __AudioSection, __AudioPlayerSection, __ViewOnceSection, __MessageActionsSection, ___util_errors) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -24,6 +24,7 @@ sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection
   const AudioSection = _interopRequireDefault(__AudioSection);
   const AudioPlayerSection = _interopRequireDefault(__AudioPlayerSection);
   const ViewOnceSection = _interopRequireDefault(__ViewOnceSection);
+  const MessageActionsSection = _interopRequireDefault(__MessageActionsSection);
   const isUnauthorized = ___util_errors["isUnauthorized"];
   const MOBILE_LIST = "list";
   const MOBILE_CHAT = "chat";
@@ -54,6 +55,7 @@ sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection
       this.audio = new AudioSection(this);
       this.playback = new AudioPlayerSection(this);
       this.viewOnce = new ViewOnceSection(this);
+      this.messageActions = new MessageActionsSection(this);
       this.lastUnauthorizedRetry = 0;
       /** Lista de conversas carregada: atualiza o contador de não lidas (título e selo) e trata o 401. */
       this.onConversationsDataReceived = event => {
@@ -129,6 +131,7 @@ sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection
       this.invite.init();
       this.media.init();
       this.playback.init();
+      this.messageActions.init();
     },
     onExit: function _onExit() {
       this.getRouter().getRoute("chat")?.detachPatternMatched(this.onChatMatched);
@@ -151,6 +154,7 @@ sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection
       this.audio.destroy();
       this.playback.destroy();
       this.viewOnce.destroy();
+      this.messageActions.destroy();
     },
     /** Avatar do cabeçalho lê nome e id do próprio usuário em /Me(<id>). */bindOwnAvatar: function _bindOwnAvatar() {
       const userId = this.getAuth().getUser()?.ID;

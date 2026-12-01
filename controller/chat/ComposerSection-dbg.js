@@ -1,7 +1,7 @@
 sap.ui.define([], function () {
   "use strict";
 
-  /** Campo de mensagem: Enter envia, Shift+Enter quebra linha, "digitando…" e rascunho por conversa. */
+  /** Campo de mensagem: Enter envia (ou salva a edição), Shift+Enter quebra linha, Esc cancela resposta/edição, "digitando…" e rascunho por conversa. */
   class ComposerSection {
     currentConversationId = "";
     constructor(controller) {
@@ -16,13 +16,15 @@ sap.ui.define([], function () {
             event.preventDefault();
             void this.onSend();
           }
-        }
+        },
+        onsapescape: () => this.controller.messageActions.cancelCurrent()
       });
     }
 
-    /** Guarda o rascunho da conversa atual e carrega o da nova. */
+    /** Guarda o rascunho da conversa atual e carrega o da nova; resposta e edição não passam de uma conversa para outra. */
     switchTo(conversationId) {
       const ui = this.controller.getUiModel();
+      this.controller.messageActions.resetForConversation();
       if (this.currentConversationId) {
         ui.setProperty(`/drafts/${this.currentConversationId}`, ui.getProperty("/draft"));
       }
@@ -36,16 +38,36 @@ sap.ui.define([], function () {
       }
     };
     onSend = async () => {
+      if (this.controller.getUiModel().getProperty("/editing")) {
+        await this.controller.messageActions.onSaveEdit();
+        return;
+      }
+      await this.sendText();
+    };
+
+    /** Botão principal: editando salva; com texto envia; com o campo vazio começa a gravar o áudio. */
+    onPrimary = () => {
+      const ui = this.controller.getUiModel();
+      const draft = ui.getProperty("/draft").trim();
+      if (draft || ui.getProperty("/editing")) {
+        void this.onSend();
+      } else {
+        void this.controller.audio.onStart();
+      }
+    };
+    async sendText() {
       const ui = this.controller.getUiModel();
       const text = ui.getProperty("/draft").trim();
       const conversationId = this.currentConversationId;
+      const replyToId = this.controller.messageActions.getReplyId();
       if (!text || !conversationId || ui.getProperty("/sending") === true) {
         return;
       }
       ui.setProperty("/sending", true);
       try {
-        await this.controller.getChatService().sendMessage(conversationId, text);
+        await this.controller.getChatService().sendMessage(conversationId, text, replyToId);
         ui.setProperty("/draft", "");
+        this.controller.messageActions.forgetSentReply(replyToId);
         this.controller.messages.refreshMessages();
         this.controller.conversations.refresh();
       } catch (error) {
@@ -54,17 +76,7 @@ sap.ui.define([], function () {
         ui.setProperty("/sending", false);
         this.getInput().focus();
       }
-    };
-
-    /** Botão principal: com texto envia; com o campo vazio começa a gravar o áudio. */
-    onPrimary = () => {
-      const draft = this.controller.getUiModel().getProperty("/draft").trim();
-      if (draft) {
-        void this.onSend();
-      } else {
-        void this.controller.audio.onStart();
-      }
-    };
+    }
 
     /** Enter durante a composição de IME (acentos, CJK) confirma a escolha e não envia. */
     isComposing(event) {

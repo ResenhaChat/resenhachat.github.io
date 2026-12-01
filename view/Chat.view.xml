@@ -219,6 +219,7 @@
                             path: 'Messages',
                             parameters: {
                                 $$ownRequest: true,
+                                $select: 'CanEdit',
                                 $orderby: 'createdAt desc',
                                 $expand: 'Sender($select=ID,DisplayName,Username,AvatarMimeType,AvatarVersion),Attachment($select=ID,Kind,MimeType,FileName,Size,Width,Height,DurationSeconds,ThumbnailMimeType),Conversation($select=Kind)'
                             },
@@ -243,6 +244,16 @@
                                     </HBox>
                                     <VBox class="rsBubble" renderType="Bare">
                                         <Text text="{Sender/DisplayName}" maxLines="1" class="rsSender" />
+                                        <VBox class="rsQuote" renderType="Bare"
+                                            visible="{path: 'ReplyTo/ID', targetType: 'any', formatter: '.formatter.hasReply'}">
+                                            <customData>
+                                                <core:CustomData key="rs-accent" writeToDom="true"
+                                                    value="{parts: [{path: 'ReplyTo/ID', targetType: 'any'}, {path: 'ReplyTo/Sender/ID', targetType: 'any'}], formatter: '.formatter.quoteAccent'}" />
+                                            </customData>
+                                            <Text class="rsQuoteAuthor" maxLines="1" text="{ReplyTo/Sender/DisplayName}" />
+                                            <Text class="rsQuoteText" maxLines="2"
+                                                text="{parts: [{path: 'ReplyTo/Kind', targetType: 'any'}, {path: 'ReplyTo/Text', targetType: 'any'}, {path: 'ReplyTo/Attachment/FileName', targetType: 'any'}, {path: 'ReplyTo/DeletedAt', targetType: 'any'}, {path: 'ReplyTo/IsViewOnce', targetType: 'any'}], formatter: '.formatter.replySnippet'}" />
+                                        </VBox>
                                         <VBox class="rsMedia" renderType="Bare"
                                             visible="{parts: [{path: 'Kind', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}, {path: 'IsViewOnce', targetType: 'any'}], formatter: '.formatter.isRegularMedia'}">
                                             <VBox class="rsMediaFrame" renderType="Bare"
@@ -315,6 +326,9 @@
                                             <Text class="rsTime" text="{path: 'createdAt', targetType: 'any', formatter: '.formatter.time'}" />
                                         </HBox>
                                     </VBox>
+                                    <Button class="rsMsgMenuBtn" type="Transparent" icon="sap-icon://slim-arrow-down"
+                                        tooltip="{i18n>messageActions}" ariaHasPopup="Menu" press=".messageActions.onOpenMenu"
+                                        visible="{parts: [{path: 'Kind', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isReplyable'}" />
                                 </HBox>
                                 <HBox class="rsSystemRow" renderType="Bare" justifyContent="Center"
                                     visible="{path: 'Kind', targetType: 'any', formatter: '.formatter.isSystem'}">
@@ -328,18 +342,35 @@
                     </List>
                 </ScrollContainer>
 
+                <HBox id="replyBar" class="rsComposerBar rsReplyBar" renderType="Bare" alignItems="Center"
+                    visible="{= !!${ui>/reply} }">
+                    <VBox class="rsComposerBarBody" renderType="Bare">
+                        <Text class="rsComposerBarTitle" maxLines="1" text="{path: 'ui>/reply/senderName', formatter: '.formatter.replyingTitle'}" />
+                        <Text class="rsComposerBarText" maxLines="1" text="{ui>/reply/snippet}" />
+                    </VBox>
+                    <Button id="replyCancelButton" class="rsRoundBtn" type="Transparent" icon="sap-icon://decline"
+                        tooltip="{i18n>cancelReply}" press=".messageActions.onCancelReply" />
+                </HBox>
+                <HBox id="editBar" class="rsComposerBar rsEditBar" renderType="Bare" alignItems="Center"
+                    visible="{= !!${ui>/editing} }">
+                    <VBox class="rsComposerBarBody" renderType="Bare">
+                        <Text class="rsComposerBarTitle" maxLines="1" text="{i18n>editingMessage}" />
+                    </VBox>
+                    <Button id="editCancelButton" class="rsRoundBtn" type="Transparent" icon="sap-icon://decline"
+                        tooltip="{i18n>cancelEdit}" press=".messageActions.onCancelEdit" />
+                </HBox>
                 <HBox id="composer" class="rsComposer" renderType="Bare" alignItems="End"
                     visible="{parts: [{path: 'OnlyAdminsCanPost', targetType: 'any'}, {path: 'MyRole', targetType: 'any'}, {path: 'ui>/recorder/active'}], formatter: '.formatter.composerVisible'}">
                     <core:InvisibleText id="composerLabel" text="{i18n>composerPlaceholder}" />
                     <Button id="attachButton" class="rsRoundBtn rsAttachBtn" type="Transparent" icon="sap-icon://attachment"
-                        tooltip="{i18n>attach}" press=".media.onOpenAttachMenu" />
+                        tooltip="{i18n>attach}" press=".media.onOpenAttachMenu" enabled="{= !${ui>/editing} }" />
                     <TextArea id="composerInput" class="rsComposerInput" width="100%" rows="1" growing="true"
                         growingMaxLines="6" valueLiveUpdate="true" value="{ui>/draft}" ariaLabelledBy="composerLabel"
                         placeholder="{i18n>composerPlaceholder}" liveChange=".composer.onLiveChange" />
                     <Button id="sendButton" class="rsSendButton" type="Emphasized"
-                        icon="{path: 'ui>/draft', formatter: '.formatter.primaryIcon'}"
-                        tooltip="{path: 'ui>/draft', formatter: '.formatter.primaryTooltip'}" press=".composer.onPrimary"
-                        enabled="{= !${ui>/sending} }" />
+                        icon="{parts: [{path: 'ui>/draft'}, {path: 'ui>/editing'}], formatter: '.formatter.primaryIcon'}"
+                        tooltip="{parts: [{path: 'ui>/draft'}, {path: 'ui>/editing'}], formatter: '.formatter.primaryTooltip'}" press=".composer.onPrimary"
+                        enabled="{parts: [{path: 'ui>/sending'}, {path: 'ui>/draft'}, {path: 'ui>/editing'}], formatter: '.formatter.primaryEnabled'}" />
                 </HBox>
                 <HBox id="recordBar" class="rsComposer rsRecordBar" renderType="Bare" alignItems="Center"
                     visible="{ui>/recorder/active}">
@@ -377,6 +408,12 @@
             <Menu id="attachMenu">
                 <MenuItem id="attachPhoto" text="{i18n>photoOrVideo}" icon="sap-icon://attachment-photo" press=".media.onPickMedia" />
                 <MenuItem id="attachFile" text="{i18n>file}" icon="sap-icon://attachment" press=".media.onPickFile" />
+            </Menu>
+
+            <Menu id="messageMenu">
+                <MenuItem id="messageMenuReply" text="{i18n>menuReply}" icon="sap-icon://response" press=".messageActions.onReply" />
+                <MenuItem id="messageMenuEdit" text="{i18n>menuEdit}" icon="sap-icon://edit" press=".messageActions.onEdit" />
+                <MenuItem id="messageMenuCopy" text="{i18n>menuCopy}" icon="sap-icon://copy" press=".messageActions.onCopy" />
             </Menu>
 
             <Menu id="groupAvatarMenu">

@@ -27,6 +27,24 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     Video: "sap-icon://video",
     Audio: "sap-icon://microphone"
   };
+  const REPLY_MEDIA_LABELS = {
+    Image: {
+      icon: "📷",
+      key: "mediaKindPhoto"
+    },
+    Video: {
+      icon: "🎥",
+      key: "mediaKindVideo"
+    },
+    Audio: {
+      icon: "🎤",
+      key: "mediaKindAudio"
+    },
+    File: {
+      icon: "📎",
+      key: "file"
+    }
+  };
   const VIEW_ONCE_KIND_KEYS = {
     Image: "mediaKindPhoto",
     Video: "mediaKindVideo",
@@ -222,12 +240,57 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     hasActivityIcon(conversationId, activities) {
       return !!formatter.activityIcon(conversationId, activities);
     },
-    /** Botão principal do composer: com texto envia; sem texto grava áudio. */
-    primaryIcon(draft) {
+    /** Botão principal do composer: editando salva; com texto envia; sem texto grava áudio. */
+    primaryIcon(draft, editing) {
+      if (editing) {
+        return "sap-icon://accept";
+      }
       return draft?.trim() ? "sap-icon://paper-plane" : "sap-icon://microphone";
     },
-    primaryTooltip(draft) {
+    primaryTooltip(draft, editing) {
+      if (editing) {
+        return getText("saveEdit");
+      }
       return getText(draft?.trim() ? "sendTooltip" : "recordAudio");
+    },
+    /** Edição de texto não salva com o campo vazio; legenda de mídia pode ficar vazia. */
+    primaryEnabled(sending, draft, editing) {
+      if (sending) {
+        return false;
+      }
+      return !editing || editing.allowEmpty || !!draft?.trim();
+    },
+    /** Barra de resposta: "Respondendo a <nome>". */
+    replyingTitle(senderName) {
+      return getText("replyingTo", [senderName ?? ""]);
+    },
+    /** Citação visível só quando a mensagem é resposta. */
+    hasReply(replyToId) {
+      return !!replyToId;
+    },
+    /** Prévia de uma mensagem citada ou da barra de resposta: rótulo de mídia, texto em uma linha, nunca o conteúdo de visualização única. */
+    replySnippet(kind, text, fileName, deletedAt, isViewOnce) {
+      if (toDate(deletedAt)) {
+        return getText("messageDeleted");
+      }
+      if (isViewOnce) {
+        return getText("viewOnce");
+      }
+      const caption = formatter.messagePreview(text);
+      const media = REPLY_MEDIA_LABELS[kind ?? ""];
+      if (!media) {
+        return caption;
+      }
+      const label = `${media.icon} ${kind === "File" && fileName ? fileName : getText(media.key)}`;
+      return caption ? `${label} · ${caption}` : label;
+    },
+    /** Mensagem que aceita resposta e, portanto, tem menu de ações: não é do sistema nem apagada. */
+    isReplyable(kind, deletedAt) {
+      return formatter.isNotSystem(kind) && !toDate(deletedAt);
+    },
+    /** Cor de acento do autor citado; sempre texto (o CustomData exige string), vazio quando não é resposta. */
+    quoteAccent(replyToId, senderId) {
+      return replyToId ? formatter.accentIndex(senderId) : "";
     },
     /** Sem a barra de gravação aberta, o composer aparece conforme a permissão de postar. */
     composerVisible(onlyAdminsCanPost, role, recording) {

@@ -102,7 +102,9 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
       });
       this.startUploadingPulse(pending.conversationId);
       try {
-        await this.upload(pending, this.outgoingMessage(pending), abort.signal);
+        const message = this.outgoingMessage(pending);
+        await this.upload(pending, message, abort.signal);
+        this.controller.messageActions.forgetSentReply(message.replyToId);
         if (this.pending === pending) {
           this.previewDialog?.close();
         }
@@ -443,12 +445,13 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
       return this.previewDialog?.getModel("compose")?.getProperty("/viewOnce") === true;
     }
 
-    /** Foto e vídeo podem ser de visualização única (sem legenda); arquivo não. */
+    /** Foto e vídeo podem ser de visualização única (sem legenda); arquivo não. A resposta ativa vai junto. */
     outgoingMessage(pending) {
       const viewOnce = pending.meta.kind !== "File" && this.previewViewOnce();
       return {
         caption: viewOnce ? "" : this.previewCaption(),
-        viewOnce
+        viewOnce,
+        replyToId: this.controller.messageActions.getReplyId()
       };
     }
     viewerMarkup(kind, url, viewOnce) {
@@ -472,7 +475,7 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
 
     /** Anexo só com conversa aberta e composer visível (canal "só admins publicam" para membro comum fica fora). */
     canAttach() {
-      return !!this.controller.getOpenConversationId() && this.controller.byId("composer").getVisible();
+      return !!this.controller.getOpenConversationId() && this.controller.byId("composer").getVisible() && !this.controller.messageActions.isEditing();
     }
     hasFiles(event) {
       return Array.from(event.originalEvent?.dataTransfer?.types ?? []).includes("Files");

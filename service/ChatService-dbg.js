@@ -47,6 +47,14 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (
       const upload = await this.invokeWithResult("CreateUpload", definedParameters);
       return upload.ID;
     }
+
+    /** Edita o texto (ou a legenda) de uma mensagem própria; a regra de prazo e tipo é do servidor. */
+    async editMessage(Message_ID, Text) {
+      await this.invoke("EditMessage", {
+        Message_ID,
+        Text
+      });
+    }
     async markAsRead(ConversationId) {
       await this.invoke("MarkAsRead", {
         Conversation_ID: ConversationId

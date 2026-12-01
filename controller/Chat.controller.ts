@@ -23,6 +23,7 @@ import PdfViewerSection from "./chat/PdfViewerSection";
 import AudioSection from "./chat/AudioSection";
 import AudioPlayerSection from "./chat/AudioPlayerSection";
 import ViewOnceSection from "./chat/ViewOnceSection";
+import MessageActionsSection from "./chat/MessageActionsSection";
 import { isUnauthorized } from "../util/errors";
 
 const MOBILE_LIST = "list";
@@ -72,6 +73,8 @@ export default class Chat extends BaseController {
 
     public readonly viewOnce = new ViewOnceSection(this);
 
+    public readonly messageActions = new MessageActionsSection(this);
+
     private lastUnauthorizedRetry = 0;
 
     public onInit(): void {
@@ -89,6 +92,7 @@ export default class Chat extends BaseController {
         this.invite.init();
         this.media.init();
         this.playback.init();
+        this.messageActions.init();
     }
 
     public onExit(): void {
@@ -112,6 +116,7 @@ export default class Chat extends BaseController {
         this.audio.destroy();
         this.playback.destroy();
         this.viewOnce.destroy();
+        this.messageActions.destroy();
     }
 
     /** Lista de conversas carregada: atualiza o contador de não lidas (título e selo) e trata o 401. */
