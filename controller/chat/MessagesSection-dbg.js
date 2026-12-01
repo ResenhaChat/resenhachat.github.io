@@ -14,6 +14,8 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
   const MEMBERS_LIMIT = 500;
   const NEAR_BOTTOM_PX = 80;
   const CONVERSATION_GROUP = "conversation";
+  /** Campos que mudam quando alguém abre uma visualização única (relidos só na mensagem afetada). */
+  const VIEW_ONCE_FIELDS = ["ViewedByMe", "ViewCount", "IsExpired"];
 
   /**
    * Cabeçalho + lista de mensagens da conversa aberta (/Conversations(<id>)/Messages).
@@ -21,6 +23,9 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
    */
   class MessagesSection {
     conversationId = "";
+
+    /** Conversa que estou deixando: eventos em voo dela não devem mais gerar GET. */
+    leavingConversationId = "";
     scrollPending = false;
     isFirstRender = true;
     memberIds = [];
@@ -36,6 +41,9 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
     names = new Map();
     /** Mensagem própria não recarrega nem marca como lida: o envio já atualiza a lista. */
     onMessageCreated = payload => {
+      if (payload.ConversationId === this.leavingConversationId) {
+        return;
+      }
       if (payload.SenderId) {
         this.controller.getPresence().clearTyping(payload.ConversationId, payload.SenderId);
       }
@@ -59,6 +67,13 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
         void this.refreshConversation();
       }
     };
+
+    /** Só o remetente recebe: a mídia de visualização única passou a constar como aberta por alguém. */
+    onMessageViewed = payload => {
+      if (payload.ConversationId === this.conversationId) {
+        void this.refreshMessage(payload.MessageId);
+      }
+    };
     onReconnected = () => {
       if (this.conversationId) {
         this.refreshMessages();
@@ -71,9 +86,23 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
 
     /** Título, membros ou papel mudaram: relê a conversa aberta (uma vez só, aqui). */
     onConversationChanged = payload => {
-      if (payload.ConversationId === this.conversationId) {
+      if (payload.ConversationId === this.conversationId && payload.ConversationId !== this.leavingConversationId) {
         void this.refreshConversation();
       }
+    };
+
+    /**
+     * Eu saí ou fui removido: nada mais é lido dessa conversa; ao ser removido, o WS não envia members.changed.
+     * @param payload Evento de saída recebido do servidor
+     */
+    onConversationLeft = payload => {
+      if (payload.ConversationId !== this.conversationId || payload.ConversationId === this.leavingConversationId) {
+        return;
+      }
+      this.close();
+      this.controller.showToast(payload.Reason === "removed" ? "removedFromConversation" : "leftConversation");
+      this.controller.conversations.refresh();
+      this.controller.navTo("chat", {}, true);
     };
     constructor(controller) {
       this.controller = controller;
@@ -81,8 +110,10 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
     init() {
       const realtime = this.controller.getRealtime();
       realtime.on("message.created", this.onMessageCreated);
+      realtime.on("message.viewed", this.onMessageViewed);
       realtime.on("reconnected", this.onReconnected);
       realtime.on("conversation.updated", this.onConversationChanged);
+      realtime.on("conversation.left", this.onConversationLeft);
       realtime.on("members.changed", this.onConversationChanged);
       realtime.on("user.updated", this.onUserUpdated);
       this.unsubscribePresence = this.controller.getPresence().onPresenceChange(() => void this.updateSubtitle());
@@ -91,8 +122,10 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
     destroy() {
       const realtime = this.controller.getRealtime();
       realtime.off("message.created", this.onMessageCreated);
+      realtime.off("message.viewed", this.onMessageViewed);
       realtime.off("reconnected", this.onReconnected);
       realtime.off("conversation.updated", this.onConversationChanged);
+      realtime.off("conversation.left", this.onConversationLeft);
       realtime.off("members.changed", this.onConversationChanged);
       realtime.off("user.updated", this.onUserUpdated);
       this.unsubscribePresence?.();
@@ -131,9 +164,23 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
     }
     close() {
       this.conversationId = "";
+      this.leavingConversationId = "";
       this.memberIds = [];
       this.controller.getUiModel().setProperty("/conversationId", "");
       this.controller.byId("messagesPage").unbindElement();
+    }
+
+    /**
+     * Chamado antes do DELETE: desvincula a conversa corrente dos eventos que ainda possam chegar.
+     * @param conversationId Conversa que está sendo deixada
+     */
+    beginLeave(conversationId) {
+      this.leavingConversationId = conversationId;
+    }
+
+    /** O DELETE falhou: a conversa continua aberta e volta a aceitar eventos. */
+    endLeave() {
+      this.leavingConversationId = "";
     }
 
     /** Relê Kind, par do Direct, nº de membros e os membros (para o online) da conversa aberta. */
@@ -171,7 +218,9 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
         }
       }
     }
-    onBack = () => this.controller.navTo("chat");
+
+    // Substitui a conversa no histórico: o voltar do navegador não reabre a conversa.
+    onBack = () => this.controller.navTo("chat", {}, true);
     scrollOnNextUpdate() {
       this.scrollPending = true;
     }
@@ -194,6 +243,7 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
       }
     };
     leaveConversation() {
+      this.close();
       this.controller.showToast("removedFromConversation");
       this.controller.conversations.refresh();
       this.controller.navTo("chat", {}, true);
@@ -236,17 +286,28 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
       return !dom || dom.scrollHeight - dom.scrollTop - dom.clientHeight < NEAR_BOTTOM_PX;
     }
 
-    /** Com header context o side effect recarrega a lista (traz itens novos); sem binding, cai no refresh. */
+    /** Só a mensagem afetada relê os campos de visualização; se ela não está na lista carregada, relê a lista. */
+    async refreshMessage(messageId) {
+      const context = this.getBinding()?.getAllCurrentContexts().find(item => item.getProperty("ID") === messageId);
+      if (!context) {
+        await this.reloadMessages();
+        return;
+      }
+      await context.requestSideEffects(VIEW_ONCE_FIELDS, "$auto");
+    }
+
+    /** Recarrega a lista pelo próprio binding ($$ownRequest) para trazer mensagens novas. */
     async reloadMessages() {
       const binding = this.getBinding();
-      const header = binding?.getHeaderContext();
       try {
-        if (header) {
+        if (binding) {
           // "$auto" explícito: sem ele o pedido herda o update group "conversation" (deferred) da página e fica preso
-          // até um submitBatch que nunca vem.
-          await header.requestSideEffects([""], "$auto");
-        } else {
-          binding?.refresh();
+          // até um submitBatch que nunca vem. requestRefresh espera o request e é suportado desde UI5 1.122.
+          if (typeof binding.requestRefresh === "function") {
+            await binding.requestRefresh("$auto");
+          } else {
+            binding.refresh("$auto");
+          }
         }
       } catch (error) {
         if (isUnauthorized(error)) {
@@ -287,7 +348,11 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
         if (isUnauthorized(error)) {
           await this.controller.handleError(error, "markReadError");
         }
+        return;
       }
+
+      // Sucesso: zera o selo e o contador agora; o conversation.read do WS só reforça.
+      await this.controller.conversations.refreshNow().catch(() => undefined);
     }
     async loadMembers(conversationId) {
       const binding = this.controller.getODataModel().bindList(`/Conversations(${conversationId})/Members`, undefined, undefined, undefined, {
@@ -425,6 +490,7 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
       }
     }
   }
+  MessagesSection.VIEW_ONCE_FIELDS = VIEW_ONCE_FIELDS;
   return MessagesSection;
 });
 //# sourceMappingURL=MessagesSection-dbg.js.map

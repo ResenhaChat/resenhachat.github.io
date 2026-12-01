@@ -16,6 +16,41 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
   };
   const FILE_ICON_RULES = [[/^video\//, "sap-icon://video"], [/^image\//, "sap-icon://attachment-photo"], [/pdf/, "sap-icon://pdf-attachment"], [/zip|rar|7z|tar|gzip/, "sap-icon://attachment-zip-file"], [/sheet|excel|csv/, "sap-icon://excel-attachment"], [/presentation|powerpoint/, "sap-icon://ppt-attachment"], [/word|opendocument\.text/, "sap-icon://doc-attachment"], [/^text\//, "sap-icon://document-text"]];
   const DEFAULT_FILE_ICON = "sap-icon://document";
+  const VIEW_ONCE_ICONS = {
+    Image: "sap-icon://attachment-photo",
+    Video: "sap-icon://video",
+    Audio: "sap-icon://microphone"
+  };
+  const VIEW_ONCE_KIND_KEYS = {
+    Image: "mediaKindPhoto",
+    Video: "mediaKindVideo",
+    Audio: "mediaKindAudio"
+  };
+  const INVITE_STATUS_KEYS = {
+    Loading: "inviteStatusLoading",
+    Active: "inviteStatusActive",
+    AlreadyMember: "inviteStatusAlreadyMember",
+    Invalid: "inviteStatusInvalid",
+    Expired: "inviteStatusExpired",
+    Revoked: "inviteStatusRevoked",
+    Exhausted: "inviteStatusExhausted"
+  };
+  const HTML_ESCAPES = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  };
+
+  /** Estado de reprodução de uma bolha de áudio (JSONModel "playback", só UI). */
+
+  const IDLE_PLAYER = {
+    playing: false,
+    loading: false,
+    position: 0,
+    rate: 1
+  };
   let getText = key => key;
 
   /** O Component informa de onde vêm os textos i18n usados pelos formatters. */
@@ -73,6 +108,17 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
       width: Math.round(width * scale),
       height: Math.round(height * scale)
     };
+  }
+  function playerOf(messageId, players) {
+    return (messageId ? players?.[messageId] : undefined) ?? IDLE_PLAYER;
+  }
+  function viewOnceKindKey(kind) {
+    return VIEW_ONCE_KIND_KEYS[kind ?? ""] ?? VIEW_ONCE_KIND_KEYS.Image;
+  }
+
+  /** Escapa o HTML do usuário e preserva ':' '/' '#' e quebras de linha para o detector de URLs e o CSS pre-wrap. */
+  function escapeMessageHtml(value) {
+    return value.replace(/[&<>"']/g, char => HTML_ESCAPES[char]);
   }
   function pad(value) {
     return String(value).padStart(2, "0");
@@ -150,8 +196,31 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     isNotTypingIn(conversationId, typing) {
       return !formatter.isTypingIn(conversationId, typing);
     },
-    canSend(draft, sending) {
-      return !sending && !!draft?.trim();
+    /** Botão principal do composer: com texto envia; sem texto grava áudio. */
+    primaryIcon(draft) {
+      return draft?.trim() ? "sap-icon://paper-plane" : "sap-icon://microphone";
+    },
+    primaryTooltip(draft) {
+      return getText(draft?.trim() ? "sendTooltip" : "recordAudio");
+    },
+    /** Sem a barra de gravação aberta, o composer aparece conforme a permissão de postar. */
+    composerVisible(onlyAdminsCanPost, role, recording) {
+      return formatter.canPostHere(onlyAdminsCanPost, role) && !recording;
+    },
+    recordStatus(live, uploading, starting) {
+      if (starting) {
+        return getText("recordWaitingMic");
+      }
+      if (live) {
+        return getText("recording");
+      }
+      return getText(uploading ? "uploading" : "recordingReady");
+    },
+    discardTooltip(uploading) {
+      return getText(uploading ? "cancelUpload" : "cancelRecording");
+    },
+    viewOnceToggleTooltip(pressed) {
+      return getText(pressed ? "viewOnceOn" : "viewOnce");
     },
     conversationIcon(kind) {
       if (kind === "Channel") {
@@ -165,8 +234,9 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     hasUnread(count) {
       return (count ?? 0) > 0;
     },
-    messageText(text, deletedAt) {
-      return toDate(deletedAt) ? getText("messageDeleted") : text ?? "";
+    /** Corpo da mensagem no FormattedText: HTML seguro, com URLs convertidas em links pelo controle. */
+    messageHtml(text, deletedAt) {
+      return escapeMessageHtml(toDate(deletedAt) ? getText("messageDeleted") : text ?? "");
     },
     /** Prévia da última mensagem (texto de até 200 caracteres): uma linha só. */
     messagePreview(text) {
@@ -406,6 +476,96 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     },
     isMediaMessage(kind, deletedAt) {
       return formatter.isImageMessage(kind, deletedAt) || formatter.isVideoMessage(kind, deletedAt) || formatter.isFileMessage(kind, deletedAt);
+    },
+    /** Mídia com miniatura e download; a visualização única tem a própria pílula. */
+    isRegularMedia(kind, deletedAt, isViewOnce) {
+      return !isViewOnce && formatter.isMediaMessage(kind, deletedAt);
+    },
+    /** Áudio gravado (não única): player próprio na bolha. */
+    isAudioMessage(kind, deletedAt, isViewOnce) {
+      return kind === "Audio" && !toDate(deletedAt) && !isViewOnce;
+    },
+    isViewOnceMessage(deletedAt, isViewOnce) {
+      return !!isViewOnce && !toDate(deletedAt);
+    },
+    viewOnceIcon(kind) {
+      return VIEW_ONCE_ICONS[kind ?? ""] ?? DEFAULT_FILE_ICON;
+    },
+    viewOnceLabel(kind) {
+      return getText("viewOnceKindLabel", [getText(viewOnceKindKey(kind))]);
+    },
+    /** Remetente vê Enviada / Aberta (Direct) ou Aberta por N (grupo); destinatário vê Toque para abrir / Aberta. Expirada vale para os dois. */
+    viewOnceStatus(senderId, myId, viewedByMe, viewCount, isExpired, conversationKind) {
+      if (isExpired) {
+        return getText("viewOnceExpired");
+      }
+      if (senderId && senderId === myId) {
+        if (!viewCount) {
+          return getText("viewOnceSent");
+        }
+        return formatter.isDirect(conversationKind) ? getText("viewOnceOpened") : getText("viewOnceOpenedBy", [viewCount]);
+      }
+      return getText(viewedByMe ? "viewOnceOpened" : "viewOnceTapToOpen");
+    },
+    /** Só o destinatário que ainda não abriu pode tocar na pílula. */
+    canOpenViewOnce(senderId, myId, viewedByMe, isExpired) {
+      return !!senderId && senderId !== myId && !viewedByMe && !isExpired;
+    },
+    /** Reprodução do áudio: ícone e dica do botão play/pause conforme o estado da bolha. */
+    playbackIcon(messageId, players) {
+      return playerOf(messageId, players).playing ? "sap-icon://media-pause" : "sap-icon://media-play";
+    },
+    playbackTooltip(messageId, players) {
+      return getText(playerOf(messageId, players).playing ? "pauseAudio" : "playAudio");
+    },
+    /** Posição em porcentagem para o seek (0 a 100); sem duração conhecida fica em 0. */
+    playbackPercent(duration, messageId, players) {
+      const total = duration ?? 0;
+      return total > 0 ? Math.min(100, playerOf(messageId, players).position / total * 100) : 0;
+    },
+    playbackTime(duration, messageId, players) {
+      return `${formatter.durationLabel(playerOf(messageId, players).position)} / ${formatter.durationLabel(duration)}`;
+    },
+    /** Enquanto o áudio é baixado, o botão play mostra o estado de ocupado. */
+    playbackLoading(messageId, players) {
+      return playerOf(messageId, players).loading;
+    },
+    playbackRate(messageId, players) {
+      return `${playerOf(messageId, players).rate}x`;
+    },
+    /** Convite por link: só dono/admin de grupo (o servidor só aceita Kind = Group). */
+    canManageInvites(role, kind) {
+      return formatter.isManager(role) && kind === "Group";
+    },
+    inviteDate(value) {
+      const date = toDate(value);
+      return date ? dateFormat.format(date) : "";
+    },
+    inviteExpiryText(value) {
+      const date = formatter.inviteDate(value);
+      return date ? getText("inviteExpiryLabel", [date]) : "";
+    },
+    inviteUsesText(maxUses, useCount) {
+      const uses = useCount ?? 0;
+      return (maxUses ?? 0) > 0 ? getText("inviteUsesCount", [uses, maxUses]) : getText("inviteUsesUnlimitedCount", [uses]);
+    },
+    inviteStatusText(status) {
+      return getText(INVITE_STATUS_KEYS[status ?? ""] ?? "inviteStatusInvalid");
+    },
+    inviteStatusHint(status) {
+      return status === "Invalid" ? getText("inviteInvalidHint") : "";
+    },
+    inviteHasStatusHint(status) {
+      return status === "Invalid";
+    },
+    inviteJoinLabel(status) {
+      if (status === "AlreadyMember") {
+        return getText("openConversation");
+      }
+      return status === "Active" ? getText("inviteJoin") : "";
+    },
+    inviteCanJoin(status) {
+      return status === "Active" || status === "AlreadyMember";
     },
     /** Foto do grupo ou canal: só dono e admin, em conversa que não é Direct. */
     canEditGroupPhoto(role, kind) {

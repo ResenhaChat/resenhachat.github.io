@@ -1106,12 +1106,23 @@ body {
 .rsMsgItem.rsAccent9 .rsSender { color: var(--sapAccentColor9); }
 .rsMsgItem.rsAccent10 .rsSender { color: var(--sapAccentColor10); }
 
-.sapMText.rsText {
+.sapMFT.rsText {
     font-size: 0.9375rem;
     line-height: 1.4;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     color: inherit;
+}
+
+.rsBubble .sapMFT a {
+    color: var(--rs-brand);
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.rsMsgItem[data-rs-mine="true"] .rsBubble .sapMFT a {
+    color: var(--rs-on-brand);
 }
 
 .rsMeta {
@@ -2039,6 +2050,86 @@ body {
     max-width: 100%;
 }
 
+/* Convites por link: mesmas variáveis de tema do restante (claro/escuro automático) */
+.rsInviteDialog .sapMDialogScrollCont {
+    box-sizing: border-box;
+    padding: 1rem;
+}
+
+.rsInviteBody {
+    gap: 0.75rem;
+}
+
+.rsInviteLinkBlock {
+    gap: 0.375rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--rs-border);
+}
+
+.rsInviteLinkRow {
+    gap: 0.5rem;
+}
+
+.sapMLnk.rsInviteLinkText {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.sapMText.rsInviteLinkNote,
+.sapMText.rsInviteMeta {
+    font-size: 0.8125rem;
+    color: var(--rs-text-2);
+}
+
+.sapMTitle.rsInviteSectionTitle {
+    margin-top: 0.25rem;
+    color: var(--rs-text);
+}
+
+.rsInviteList {
+    max-height: 40vh;
+}
+
+.rsInviteItem.sapMLIB {
+    border-radius: var(--rs-radius-sm);
+}
+
+.rsInviteRow {
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+}
+
+.rsInviteMetaBody {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.rsInviteJoinBody {
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    text-align: center;
+}
+
+.sapUiIcon.rsInviteIcon {
+    font-size: 2.5rem;
+    color: var(--rs-brand);
+}
+
+.sapMTitle.rsInviteGroupName {
+    color: var(--rs-text);
+}
+
+.sapMText.rsInviteGroupDescription {
+    color: var(--rs-text-2);
+}
+
+.sapMText.rsInviteStatus {
+    font-weight: 600;
+    color: var(--rs-text);
+}
+
 @media (hover: none) {
     .rsConvItem .sapMBtn.rsRowMenuBtn {
         opacity: 1;
@@ -2646,4 +2737,254 @@ body {
 .rsPdfPage {
     overflow: hidden;
     background: var(--rs-surface);
+}
+
+/* ---------- Fase 3b: áudio gravado (barra de gravação e player) e visualização única ---------- */
+.rsRecordBar {
+    gap: 0.5rem;
+}
+
+.rsRecordInfo {
+    flex: 1;
+    min-width: 0;
+    gap: 0.5rem;
+    padding-left: 0.25rem;
+}
+
+.rsRecordDot {
+    flex: none;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    background: var(--rs-text-2);
+}
+
+.rsRecordDot[data-rs-live="true"] {
+    background: var(--rs-pal-9);
+    animation: rsRecPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes rsRecPulse {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--rs-pal-9) 55%, transparent);
+    }
+
+    50% {
+        box-shadow: 0 0 0 6px color-mix(in srgb, var(--rs-pal-9) 0%, transparent);
+    }
+}
+
+.sapMText.rsRecordTime {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: var(--rs-text);
+}
+
+.sapMText.rsRecordStatus {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+    color: var(--rs-text-2);
+}
+
+.rsRecordProgress {
+    flex: none;
+    width: 4rem;
+}
+
+.rsRecordProgress .sapMPIBar {
+    background: var(--rs-brand);
+}
+
+/* Player de áudio da bolha: botão circular, barra de posição e tempo/velocidade embaixo */
+.rsAudio {
+    width: 15rem;
+    max-width: 100%;
+    gap: 0.25rem;
+}
+
+.rsAudioControls {
+    gap: 0.5rem;
+}
+
+.sapMBtn.rsAudioPlay {
+    flex: none;
+    width: 2.25rem;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+}
+
+.sapMBtn.rsAudioPlay .sapMBtnInner {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--rs-surface-2);
+    color: var(--rs-text);
+    box-shadow: none;
+}
+
+.sapMBtn.rsAudioPlay .sapMBtnIcon {
+    color: var(--rs-text);
+}
+
+.rsAudioSeek.sapMSlider {
+    flex: 1;
+    min-width: 0;
+}
+
+.rsAudioSeek .sapMSliderBar {
+    background: color-mix(in srgb, var(--rs-text) 18%, transparent);
+}
+
+.rsAudioSeek .sapMSliderProgress {
+    background: var(--rs-brand);
+}
+
+.rsAudioSeek .sapMSliderHandle {
+    border-color: var(--rs-brand);
+    background: var(--rs-surface);
+}
+
+.rsAudioMeta {
+    gap: 0.5rem;
+}
+
+.sapMText.rsAudioTime {
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--rs-text-2);
+}
+
+.sapMBtn.rsAudioRate {
+    min-width: 0;
+    height: 1.5rem;
+    padding: 0;
+}
+
+.sapMBtn.rsAudioRate .sapMBtnInner {
+    min-height: 1.5rem;
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--rs-surface-2);
+    color: var(--rs-text);
+    box-shadow: none;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Bolha própria (gradiente da marca): controles em tom claro sobre o gradiente */
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioPlay .sapMBtnInner,
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate .sapMBtnInner,
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsViewOncePill .sapMBtnInner {
+    background: color-mix(in srgb, var(--rs-on-brand) 22%, transparent);
+    color: var(--rs-on-brand);
+}
+
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioPlay .sapMBtnIcon,
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsViewOncePill .sapMBtnIcon {
+    color: var(--rs-on-brand);
+}
+
+.rsMsgItem[data-rs-mine="true"] .rsAudioSeek .sapMSliderBar {
+    background: color-mix(in srgb, var(--rs-on-brand) 30%, transparent);
+}
+
+.rsMsgItem[data-rs-mine="true"] .rsAudioSeek .sapMSliderProgress,
+.rsMsgItem[data-rs-mine="true"] .rsAudioSeek .sapMSliderHandle {
+    background: var(--rs-on-brand);
+    border-color: var(--rs-on-brand);
+}
+
+.rsMsgItem[data-rs-mine="true"] .sapMText.rsAudioTime,
+.rsMsgItem[data-rs-mine="true"] .sapMText.rsViewOnceStatus {
+    color: var(--rs-on-brand);
+    opacity: 0.8;
+}
+
+/* Visualização única: pílula com ícone do tipo e, embaixo, o estado (enviada, aberta, expirada) */
+.rsViewOnce {
+    gap: 0.25rem;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.sapMBtn.rsViewOncePill {
+    align-self: flex-start;
+    max-width: 100%;
+}
+
+.sapMBtn.rsViewOncePill .sapMBtnInner {
+    padding: 0.375rem 0.875rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--rs-surface-2);
+    color: var(--rs-text);
+    box-shadow: none;
+    white-space: nowrap;
+}
+
+.sapMBtn.rsViewOncePill .sapMBtnIcon {
+    color: var(--rs-brand);
+}
+
+/* Pílula já aberta ou expirada fica legível (é um estado, não um botão desabilitado) */
+.sapMBtn.rsViewOncePill.sapMBtnDisabled,
+.sapMBtn.rsViewOncePill.sapMBtnDisabled .sapMBtnInner {
+    opacity: 1;
+}
+
+.sapMBtn.rsViewOncePill.sapMBtnDisabled .sapMBtnInner,
+.sapMBtn.rsViewOncePill.sapMBtnDisabled .sapMBtnIcon {
+    color: var(--rs-text-2);
+}
+
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsViewOncePill.sapMBtnDisabled .sapMBtnInner,
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsViewOncePill.sapMBtnDisabled .sapMBtnIcon {
+    color: var(--rs-on-brand);
+}
+
+.sapMText.rsViewOnceStatus {
+    font-size: 0.75rem;
+    color: var(--rs-text-2);
+}
+
+/* Prévia: alternância de visualização única com o texto de apoio */
+.rsViewOnceRow {
+    gap: 0.75rem;
+    padding: 0.25rem 0 0.5rem;
+}
+
+.sapMText.rsViewOnceTitle {
+    font-weight: 600;
+    color: var(--rs-text);
+}
+
+/* Visualizador: áudio de visualização única centralizado, sem download */
+.rsAudioEl {
+    display: block;
+    width: min(560px, 100%);
+}
+
+.rsViewerVideo:has(.rsAudioEl) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+@media (max-width: 400px) {
+    .rsRecordBar {
+        gap: 0.25rem;
+    }
+
+    .rsRecordProgress {
+        width: 3rem;
+    }
 }

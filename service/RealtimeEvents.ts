@@ -27,6 +27,19 @@ export interface ConversationChangedPayload {
     ConversationId: string;
 }
 
+/** Eu saí ou fui removido: só quem saiu recebe (quem ficou recebe members.changed). */
+export interface ConversationLeftPayload {
+    ConversationId: string;
+    Reason: "left" | "removed";
+}
+
+/** Mensagem de visualização única aberta por alguém: só o remetente recebe. */
+export interface MessageViewedPayload {
+    ConversationId: string;
+    MessageId: string;
+    UserId: string;
+}
+
 export interface TypingPayload {
     ConversationId: string;
     UserId: string;
@@ -44,9 +57,11 @@ export interface ServerEventMap {
     "presence.snapshot": PresenceSnapshotPayload;
     "presence.changed": PresenceChangedPayload;
     "message.created": MessageCreatedPayload;
+    "message.viewed": MessageViewedPayload;
     "conversation.read": ConversationReadPayload;
     "conversation.created": ConversationChangedPayload;
     "conversation.updated": ConversationChangedPayload;
+    "conversation.left": ConversationLeftPayload;
     "members.changed": ConversationChangedPayload;
     "typing": TypingPayload;
     "user.updated": UserUpdatedPayload;
@@ -79,9 +94,11 @@ export const SERVER_EVENT_TYPES: ReadonlyArray<keyof ServerEventMap> = [
     "presence.snapshot",
     "presence.changed",
     "message.created",
+    "message.viewed",
     "conversation.read",
     "conversation.created",
     "conversation.updated",
+    "conversation.left",
     "members.changed",
     "typing",
     "user.updated",

@@ -1,4 +1,4 @@
-sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/model/json/JSONModel", "sap/ui/model/odata/v4/ODataModel", "sap/ui/Device", "./auth/AuthService", "./auth/RuntimeConfig", "./service/ChatService", "./service/MediaService", "./service/PushService", "./service/RealtimeService", "./model/PresenceModel", "./model/formatter", "./util/ThemeManager", "./util/pwa", "./util/notifications", "./util/push"], function (UIComponent, JSONModel, ODataModel, Device, __AuthService, ___auth_RuntimeConfig, __ChatService, __MediaService, __PushService, __RealtimeService, __PresenceModel, ___model_formatter, __ThemeManager, ___util_pwa, ___util_notifications, ___util_push) {
+sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/model/json/JSONModel", "sap/ui/model/odata/v4/ODataModel", "sap/ui/Device", "./auth/AuthService", "./auth/RuntimeConfig", "./service/ChatService", "./service/MediaService", "./service/PushService", "./service/RealtimeService", "./model/PresenceModel", "./model/formatter", "./util/ThemeManager", "./util/pwa", "./util/notifications", "./util/push", "./util/invite"], function (UIComponent, JSONModel, ODataModel, Device, __AuthService, ___auth_RuntimeConfig, __ChatService, __MediaService, __PushService, __RealtimeService, __PresenceModel, ___model_formatter, __ThemeManager, ___util_pwa, ___util_notifications, ___util_push, ___util_invite) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -18,7 +18,9 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/model/json/JSONModel", "sap/ui
   const createNotificationsModel = ___util_notifications["createNotificationsModel"];
   const listenOpenConversation = ___util_push["listenOpenConversation"];
   const registerServiceWorker = ___util_push["registerServiceWorker"];
+  const rememberPendingInvite = ___util_invite["rememberPendingInvite"];
   const LOGIN_HASH = "/login";
+  const CONVERSATION_HASH = /^#\/c\/[^/?]+/;
 
   /**
    * @namespace apps.dflc.resenha
@@ -96,7 +98,15 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/model/json/JSONModel", "sap/ui
       }
       auth.onChange(session => this.onAuthChanged(session));
       if (!this.isSessionStarted() && window.location.hash !== `#${LOGIN_HASH}`) {
+        rememberPendingInvite(window.location.hash);
         window.location.replace(`#${LOGIN_HASH}`);
+      }
+      if (this.isSessionStarted() && !Device.system.desktop && CONVERSATION_HASH.test(window.location.hash)) {
+        // No celular, a entrada atual vira a lista e a conversa vira uma nova entrada, então o voltar do sistema cai na lista.
+        // O roteador inicializa já no hash da conversa, sem renderizar a lista no meio.
+        const conversationHash = window.location.hash;
+        window.history.replaceState(window.history.state, "", "#/");
+        window.history.pushState(null, "", conversationHash);
       }
       this.getRouter().initialize();
       this.stopOpenConversation = listenOpenConversation(conversationId => this.getRouter().navTo("conversation", {
@@ -119,6 +129,15 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/model/json/JSONModel", "sap/ui
         showArchived: false,
         detailsDirty: false,
         dragging: false,
+        recorder: {
+          active: false,
+          starting: false,
+          live: false,
+          uploading: false,
+          progress: 0,
+          seconds: 0,
+          viewOnce: false
+        },
         login: {
           mode: "login",
           login: "",

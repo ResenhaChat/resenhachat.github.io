@@ -1,4 +1,4 @@
-sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection", "./chat/MessagesSection", "./chat/ComposerSection", "./chat/ProfileSection", "./chat/OnlineSection", "./chat/InstallSection", "./chat/NotificationsSection", "./chat/ConversationActionsSection", "./chat/NewChatSection", "./chat/NewConversationSection", "./chat/ExploreChannelsSection", "./chat/MembersSection", "./chat/DetailsSection", "./chat/MediaSection", "./chat/PdfViewerSection", "../util/errors"], function (__BaseController, Device, __ConversationsSection, __MessagesSection, __ComposerSection, __ProfileSection, __OnlineSection, __InstallSection, __NotificationsSection, __ConversationActionsSection, __NewChatSection, __NewConversationSection, __ExploreChannelsSection, __MembersSection, __DetailsSection, __MediaSection, __PdfViewerSection, ___util_errors) {
+sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection", "./chat/MessagesSection", "./chat/ComposerSection", "./chat/ProfileSection", "./chat/OnlineSection", "./chat/InstallSection", "./chat/NotificationsSection", "./chat/ConversationActionsSection", "./chat/NewChatSection", "./chat/NewConversationSection", "./chat/ExploreChannelsSection", "./chat/MembersSection", "./chat/DetailsSection", "./chat/InviteSection", "./chat/MediaSection", "./chat/PdfViewerSection", "./chat/AudioSection", "./chat/AudioPlayerSection", "./chat/ViewOnceSection", "../util/errors"], function (__BaseController, Device, __ConversationsSection, __MessagesSection, __ComposerSection, __ProfileSection, __OnlineSection, __InstallSection, __NotificationsSection, __ConversationActionsSection, __NewChatSection, __NewConversationSection, __ExploreChannelsSection, __MembersSection, __DetailsSection, __InviteSection, __MediaSection, __PdfViewerSection, __AudioSection, __AudioPlayerSection, __ViewOnceSection, ___util_errors) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -18,8 +18,12 @@ sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection
   const ExploreChannelsSection = _interopRequireDefault(__ExploreChannelsSection);
   const MembersSection = _interopRequireDefault(__MembersSection);
   const DetailsSection = _interopRequireDefault(__DetailsSection);
+  const InviteSection = _interopRequireDefault(__InviteSection);
   const MediaSection = _interopRequireDefault(__MediaSection);
   const PdfViewerSection = _interopRequireDefault(__PdfViewerSection);
+  const AudioSection = _interopRequireDefault(__AudioSection);
+  const AudioPlayerSection = _interopRequireDefault(__AudioPlayerSection);
+  const ViewOnceSection = _interopRequireDefault(__ViewOnceSection);
   const isUnauthorized = ___util_errors["isUnauthorized"];
   const MOBILE_LIST = "list";
   const MOBILE_CHAT = "chat";
@@ -44,8 +48,12 @@ sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection
       this.explore = new ExploreChannelsSection(this);
       this.members = new MembersSection(this);
       this.details = new DetailsSection(this);
+      this.invite = new InviteSection(this);
       this.media = new MediaSection(this);
       this.pdfViewer = new PdfViewerSection(this);
+      this.audio = new AudioSection(this);
+      this.playback = new AudioPlayerSection(this);
+      this.viewOnce = new ViewOnceSection(this);
       this.lastUnauthorizedRetry = 0;
       /** Lista de conversas carregada: atualiza o contador de não lidas (título e selo) e trata o 401. */
       this.onConversationsDataReceived = event => {
@@ -73,6 +81,7 @@ sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection
           return;
         }
         this.getUiModel().setProperty("/mobileView", MOBILE_LIST);
+        this.stopAudio();
         this.details.onClose();
         this.messages.close();
         this.conversations.syncSelection();
@@ -85,15 +94,31 @@ sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection
           id
         } = event.getParameter("arguments");
         this.getUiModel().setProperty("/mobileView", MOBILE_CHAT);
+        this.stopAudio();
         this.composer.switchTo(id);
         this.messages.open(id);
         this.details.onConversationOpened();
         this.conversations.syncSelection();
       };
+      this.onJoinMatched = event => {
+        if (!this.hasSession()) {
+          return;
+        }
+        const {
+          token
+        } = event.getParameter("arguments");
+        this.getUiModel().setProperty("/mobileView", MOBILE_LIST);
+        this.stopAudio();
+        this.details.onClose();
+        this.messages.close();
+        this.conversations.syncSelection();
+        void this.invite.onLinkMatched(token);
+      };
     },
     onInit: function _onInit() {
       this.getRouter().getRoute("chat")?.attachPatternMatched(this.onChatMatched);
       this.getRouter().getRoute("conversation")?.attachPatternMatched(this.onConversationMatched);
+      this.getRouter().getRoute("join")?.attachPatternMatched(this.onJoinMatched);
       this.bindOwnAvatar();
       this.conversations.init();
       this.messages.init();
@@ -101,11 +126,14 @@ sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection
       this.online.init();
       this.notifications.init();
       this.details.init();
+      this.invite.init();
       this.media.init();
+      this.playback.init();
     },
     onExit: function _onExit() {
       this.getRouter().getRoute("chat")?.detachPatternMatched(this.onChatMatched);
       this.getRouter().getRoute("conversation")?.detachPatternMatched(this.onConversationMatched);
+      this.getRouter().getRoute("join")?.detachPatternMatched(this.onJoinMatched);
       this.conversations.destroy();
       this.messages.destroy();
       this.profile.destroy();
@@ -113,12 +141,16 @@ sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection
       this.notifications.destroy();
       this.install.destroy();
       this.details.destroy();
+      this.invite.destroy();
       this.newChat.destroy();
       this.newConversation.destroy();
       this.explore.destroy();
       this.members.destroy();
       this.media.destroy();
       this.pdfViewer.destroy();
+      this.audio.destroy();
+      this.playback.destroy();
+      this.viewOnce.destroy();
     },
     /** Avatar do cabeçalho lê nome e id do próprio usuário em /Me(<id>). */bindOwnAvatar: function _bindOwnAvatar() {
       const userId = this.getAuth().getUser()?.ID;
@@ -127,6 +159,15 @@ sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection
           path: `/Me(${userId})`
         });
       }
+    },
+    /** Convite aceito: no celular, a lista vira a entrada anterior para o voltar do sistema cair nela. */openInvitedConversation: function _openInvitedConversation(conversationId) {
+      if (!Device.system.desktop) {
+        window.history.replaceState(window.history.state, "", "#/");
+        window.history.pushState(null, "", `#/c/${conversationId}`);
+      }
+      this.navTo("conversation", {
+        id: conversationId
+      }, true);
     },
     /** Desktop abre direto a conversa geral, localizada por Kind = General (não por id fixo). */openGeneralConversation: async function _openGeneralConversation() {
       try {
@@ -139,6 +180,10 @@ sap.ui.define(["./BaseController", "sap/ui/Device", "./chat/ConversationsSection
       } catch (error) {
         await this.handleError(error, "conversationsError");
       }
+    },
+    /** Gravação e reproduções são da conversa em tela: ao trocar ou voltar à lista, o microfone e os áudios param. */stopAudio: function _stopAudio() {
+      this.audio.onDiscard();
+      this.playback.releaseAll();
     },
     hasSession: function _hasSession() {
       if (this.getAuth().hasSession()) {

@@ -3,6 +3,10 @@ sap.ui.define([], function () {
 
   /** Espelha resenhachat/srv/realtime/events.ts (contrato com o CAP). */
 
+  /** Eu saí ou fui removido: só quem saiu recebe (quem ficou recebe members.changed). */
+
+  /** Mensagem de visualização única aberta por alguém: só o remetente recebe. */
+
   /** Perfil ou foto de alguém mudou: quem mostra pessoas relê só o que exibe. */
 
   /** servidor -> cliente */
@@ -11,7 +15,7 @@ sap.ui.define([], function () {
 
   /** cliente -> servidor */
 
-  const SERVER_EVENT_TYPES = ["presence.snapshot", "presence.changed", "message.created", "conversation.read", "conversation.created", "conversation.updated", "members.changed", "typing", "user.updated", "ping", "pong"];
+  const SERVER_EVENT_TYPES = ["presence.snapshot", "presence.changed", "message.created", "message.viewed", "conversation.read", "conversation.created", "conversation.updated", "conversation.left", "members.changed", "typing", "user.updated", "ping", "pong"];
   function isServerEventType(value) {
     return typeof value === "string" && SERVER_EVENT_TYPES.includes(value);
   }

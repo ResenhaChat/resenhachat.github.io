@@ -9,7 +9,8 @@
                     <Text text="{compose>/fileName}" maxLines="1" class="rsViewerName" />
                     <HBox class="rsViewerActions" renderType="Bare" alignItems="Center">
                         <Button id="viewerDownload" icon="sap-icon://download" type="Transparent" class="rsViewerBtn"
-                            tooltip="{i18n>download}" press=".onDownloadViewed" />
+                            tooltip="{i18n>download}" press=".onDownloadViewed"
+                            visible="{= !${compose>/viewOnce} }" />
                         <Button id="viewerClose" icon="sap-icon://decline" type="Transparent" class="rsViewerBtn"
                             tooltip="{i18n>closeDialog}" press=".onCloseViewer" />
                     </HBox>

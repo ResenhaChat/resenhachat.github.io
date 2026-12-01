@@ -17,6 +17,7 @@ import ThemeManager from "./util/ThemeManager";
 import { createPwaModel } from "./util/pwa";
 import { createNotificationsModel } from "./util/notifications";
 import { listenOpenConversation, registerServiceWorker } from "./util/push";
+import { rememberPendingInvite } from "./util/invite";
 
 export interface UiState {
     mobileView: "list" | "chat";
@@ -33,6 +34,15 @@ export interface UiState {
     showArchived: boolean;
     detailsDirty: boolean;
     dragging: boolean;
+    recorder: {
+        active: boolean;
+        starting: boolean;
+        live: boolean;
+        uploading: boolean;
+        progress: number;
+        seconds: number;
+        viewOnce: boolean;
+    };
     login: {
         mode: "login" | "register";
         login: string;
@@ -45,6 +55,7 @@ export interface UiState {
 }
 
 const LOGIN_HASH = "/login";
+const CONVERSATION_HASH = /^#\/c\/[^/?]+/;
 
 /**
  * @namespace apps.dflc.resenha
@@ -151,7 +162,17 @@ export default class Component extends UIComponent {
         auth.onChange((session) => this.onAuthChanged(session));
 
         if (!this.isSessionStarted() && window.location.hash !== `#${LOGIN_HASH}`) {
+            rememberPendingInvite(window.location.hash);
             window.location.replace(`#${LOGIN_HASH}`);
+        }
+
+        if (this.isSessionStarted() && !Device.system.desktop && CONVERSATION_HASH.test(window.location.hash)) {
+            // No celular, a entrada atual vira a lista e a conversa vira uma nova entrada, então o voltar do sistema cai na lista.
+            // O roteador inicializa já no hash da conversa, sem renderizar a lista no meio.
+            const conversationHash = window.location.hash;
+
+            window.history.replaceState(window.history.state, "", "#/");
+            window.history.pushState(null, "", conversationHash);
         }
 
         this.getRouter().initialize();
@@ -174,6 +195,7 @@ export default class Component extends UIComponent {
             showArchived: false,
             detailsDirty: false,
             dragging: false,
+            recorder: { active: false, starting: false, live: false, uploading: false, progress: 0, seconds: 0, viewOnce: false },
             login: { mode: "login", login: "", password: "", email: "", username: "", displayName: "", error: "" }
         };
 

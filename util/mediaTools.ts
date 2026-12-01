@@ -3,7 +3,7 @@ import { loadPdfJs } from "./pdfjs";
 import type { PdfDocument } from "./pdfjs";
 import { withTimeout } from "./timeout";
 
-export type MediaKind = "Image" | "Video" | "File";
+export type MediaKind = "Image" | "Video" | "File" | "Audio";
 
 export interface ValidationIssue {
     key: string;
@@ -46,7 +46,7 @@ export const MEDIA_ACCEPT = `${IMAGE_ACCEPT},video/mp4,video/webm,video/quicktim
 export const AVATAR_ACCEPT = "image/jpeg,image/png,image/webp";
 
 const MB = 1024 * 1024;
-const LIMITS: Record<MediaKind, number> = { Image: 10 * MB, Video: 25 * MB, File: 25 * MB };
+const LIMITS: Record<MediaKind, number> = { Image: 10 * MB, Video: 25 * MB, File: 25 * MB, Audio: 6 * MB };
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 /** Espelho da regra do servidor (que é a referência): executáveis, scripts e páginas são recusados. */

@@ -12,8 +12,8 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (
       this.model = model;
     }
 
-    /** Com UploadId, Text é a legenda opcional: sem legenda o parâmetro é omitido. */
-    async sendMessage(ConversationId, Text, ReplyToId, UploadId) {
+    /** Com UploadId, Text é a legenda opcional: sem legenda o parâmetro é omitido. IsViewOnce só vale com mídia sem legenda. */
+    async sendMessage(ConversationId, Text, ReplyToId, UploadId, IsViewOnce) {
       const operation = this.model.bindContext("/SendMessage(...)");
       operation.setParameter("Conversation_ID", ConversationId);
       if (Text) {
@@ -24,6 +24,9 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (
       }
       if (UploadId) {
         operation.setParameter("Upload_ID", UploadId);
+      }
+      if (IsViewOnce) {
+        operation.setParameter("IsViewOnce", true);
       }
       await operation.invoke();
     }
@@ -92,6 +95,29 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (
     async joinChannel(ConversationId) {
       await this.invoke("JoinChannel", {
         Conversation_ID: ConversationId
+      });
+    }
+    async createGroupInvite(ConversationId, ExpiresInHours, MaxUses) {
+      return this.invokeWithResult("CreateGroupInvite", {
+        Conversation_ID: ConversationId,
+        ExpiresInHours,
+        MaxUses
+      });
+    }
+    async previewGroupInvite(Token) {
+      return this.invokeWithResult("PreviewGroupInvite", {
+        Token
+      });
+    }
+    async acceptGroupInvite(Token) {
+      const conversation = await this.invokeWithResult("AcceptGroupInvite", {
+        Token
+      });
+      return conversation.ID;
+    }
+    async revokeGroupInvite(Invite_ID) {
+      await this.invoke("RevokeGroupInvite", {
+        Invite_ID
       });
     }
 

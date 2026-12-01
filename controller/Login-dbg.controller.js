@@ -1,4 +1,4 @@
-sap.ui.define(["./BaseController", "sap/ui/core/library", "../auth/AuthService"], function (__BaseController, sap_ui_core_library, ___auth_AuthService) {
+sap.ui.define(["./BaseController", "sap/ui/core/library", "../auth/AuthService", "../util/invite"], function (__BaseController, sap_ui_core_library, ___auth_AuthService, ___util_invite) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -7,6 +7,7 @@ sap.ui.define(["./BaseController", "sap/ui/core/library", "../auth/AuthService"]
   const BaseController = _interopRequireDefault(__BaseController);
   const ValueState = sap_ui_core_library["ValueState"];
   const AuthError = ___auth_AuthService["AuthError"];
+  const takePendingInvite = ___util_invite["takePendingInvite"];
   const USERNAME_PATTERN = /^[A-Za-z0-9_.]{3,30}$/;
   const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const MIN_PASSWORD_LENGTH = 6;
@@ -21,7 +22,7 @@ sap.ui.define(["./BaseController", "sap/ui/core/library", "../auth/AuthService"]
       BaseController.prototype.constructor.apply(this, arguments);
       this.onRouteMatched = () => {
         if (this.getAuth().hasSession() && this.getAppComponent().isSessionStarted()) {
-          this.navTo("chat", {}, true);
+          this.goAfterAuth();
           return;
         }
         this.getUiModel().setProperty("/login/error", "");
@@ -50,7 +51,7 @@ sap.ui.define(["./BaseController", "sap/ui/core/library", "../auth/AuthService"]
             }
           });
           ui.setProperty("/login/password", "");
-          this.navTo("chat", {}, true);
+          this.goAfterAuth();
         } catch (error) {
           ui.setProperty("/login/password", "");
           ui.setProperty("/login/error", this.errorText(error));
@@ -71,6 +72,16 @@ sap.ui.define(["./BaseController", "sap/ui/core/library", "../auth/AuthService"]
     onFieldChange: function _onFieldChange(event) {
       event.getSource().setValueState(ValueState.None);
       this.getUiModel().setProperty("/login/error", "");
+    },
+    goAfterAuth: function _goAfterAuth() {
+      const token = takePendingInvite();
+      if (token) {
+        this.navTo("join", {
+          token
+        }, true);
+        return;
+      }
+      this.navTo("chat", {}, true);
     },
     errorText: function _errorText(error) {
       if (error instanceof AuthError) {

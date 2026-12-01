@@ -25,8 +25,17 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
     thumbUrl: "",
     videoHtml: "",
     caption: "",
+    viewOnce: false,
     uploading: false,
     progress: 0
+  };
+  const EMPTY_VIEWER = {
+    kind: "File",
+    fileName: "",
+    imageUrl: "",
+    videoHtml: "",
+    downloadUrl: "",
+    viewOnce: false
   };
   const PDF_MIME = "application/pdf";
 
@@ -90,7 +99,7 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
         progress: 0
       });
       try {
-        await this.upload(pending, this.previewCaption(), abort.signal);
+        await this.upload(pending, this.outgoingMessage(pending), abort.signal);
         if (this.pending === pending) {
           this.previewDialog?.close();
         }
@@ -121,9 +130,19 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
         thumbUrl: "",
         videoHtml: "",
         caption: "",
+        viewOnce: false,
         uploading: false,
         progress: 0
       });
+    };
+
+    /** Ligar a visualização única limpa a legenda: essa mídia não tem legenda. */
+    onViewOnceChange = () => {
+      if (this.previewViewOnce()) {
+        this.patchPreview({
+          caption: ""
+        });
+      }
     };
     onOpenViewer = async event => {
       const attachment = this.attachmentOf(event.getSource().getBindingContext()?.getObject());
@@ -135,16 +154,33 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
         await this.controller.pdfViewer.open(url, attachment.FileName, formatter.attachmentDownloadUrl(attachment.ID, this.mediaToken()) ?? url);
         return;
       }
-      const viewer = await this.getViewerDialog();
-      viewer.getModel("compose").setData({
+      await this.openViewer({
         kind: attachment.Kind,
         fileName: attachment.FileName,
-        imageUrl: attachment.Kind === "Video" ? "" : url,
-        videoHtml: attachment.Kind === "Video" ? this.videoHtml(url, true) : "",
-        downloadUrl: formatter.attachmentDownloadUrl(attachment.ID, this.mediaToken())
+        url,
+        downloadUrl: formatter.attachmentDownloadUrl(attachment.ID, this.mediaToken()),
+        viewOnce: false
+      });
+    };
+
+    /** Foto, vídeo ou áudio no visualizador; em visualização única não há download nem menu de contexto. */
+    async openViewer(options) {
+      const viewer = await this.getViewerDialog();
+      const {
+        kind,
+        url,
+        viewOnce
+      } = options;
+      viewer.getModel("compose").setData({
+        kind,
+        fileName: options.fileName,
+        viewOnce,
+        imageUrl: kind === "Image" ? url : "",
+        videoHtml: this.viewerMarkup(kind, url, viewOnce),
+        downloadUrl: options.downloadUrl ?? ""
       });
       viewer.open();
-    };
+    }
     onDownload = event => {
       const attachment = this.attachmentOf(event.getSource().getBindingContext()?.getObject());
       const url = attachment ? formatter.attachmentDownloadUrl(attachment.ID, this.mediaToken()) : undefined;
@@ -167,6 +203,7 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
         imageUrl: "",
         videoHtml: ""
       });
+      this.controller.viewOnce.onViewerClosed();
     };
     onPaste(event) {
       const clipboard = event.originalEvent?.clipboardData;
@@ -257,6 +294,7 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
         thumbUrl: thumbnailUrl ?? "",
         videoHtml: prepared.kind === "Video" && previewUrl ? this.videoHtml(previewUrl, false) : "",
         caption: "",
+        viewOnce: false,
         uploading: false,
         progress: 0
       });
@@ -303,7 +341,7 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
         thumbnail: null
       };
     }
-    async upload(pending, caption, signal) {
+    async upload(pending, message, signal) {
       const media = this.controller.getAppComponent().getMediaService();
       const uploadId = await media.upload(pending.body, {
         ...pending.meta,
@@ -315,10 +353,7 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
       if (pending.thumbnail) {
         await this.uploadThumbnail(media, uploadId, pending.thumbnail, signal);
       }
-      if (signal.aborted) {
-        throw new DOMException("aborted", "AbortError");
-      }
-      await this.controller.getChatService().sendMessage(pending.conversationId, caption || undefined, undefined, uploadId);
+      await media.sendUploaded(pending.conversationId, uploadId, message, signal);
     }
 
     /** Sem miniatura o vídeo ainda é enviado; só cancelamento e sessão vencida interrompem o envio. */
@@ -367,20 +402,50 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
       return this.previewDialog;
     }
     async getViewerDialog() {
-      this.viewerDialog ??= await this.controller.loadDialog("MediaViewer", this, {
-        kind: "File",
-        fileName: "",
-        imageUrl: "",
-        videoHtml: "",
-        downloadUrl: ""
-      });
+      if (!this.viewerDialog) {
+        this.viewerDialog = await this.controller.loadDialog("MediaViewer", this, {
+          ...EMPTY_VIEWER
+        });
+        this.viewerDialog.addEventDelegate({
+          oncontextmenu: event => this.blockContextMenuInViewOnce(event)
+        });
+      }
       return this.viewerDialog;
+    }
+    blockContextMenuInViewOnce(event) {
+      if (this.viewerDialog?.getModel("compose")?.getProperty("/viewOnce") === true) {
+        event.preventDefault();
+      }
+    }
+    previewViewOnce() {
+      return this.previewDialog?.getModel("compose")?.getProperty("/viewOnce") === true;
+    }
+
+    /** Foto e vídeo podem ser de visualização única (sem legenda); arquivo não. */
+    outgoingMessage(pending) {
+      const viewOnce = pending.meta.kind !== "File" && this.previewViewOnce();
+      return {
+        caption: viewOnce ? "" : this.previewCaption(),
+        viewOnce
+      };
+    }
+    viewerMarkup(kind, url, viewOnce) {
+      if (kind === "Video") {
+        return this.videoHtml(url, true, viewOnce);
+      }
+      return kind === "Audio" ? this.audioHtml(url) : "";
     }
 
     /** A URL vem de IDs e do token (já codificado); encodeXML evita que qualquer caractere quebre o atributo. */
-    videoHtml(url, autoplay) {
+    videoHtml(url, autoplay, viewOnce = false) {
       const playback = autoplay ? "autoplay" : "muted";
-      return `<video class="rsVideoEl" controls playsinline ${playback} src="${encodeXML(url)}"></video>`;
+      const restriction = viewOnce ? ' controlslist="nodownload" disablepictureinpicture' : "";
+      return `<video class="rsVideoEl" controls playsinline ${playback}${restriction} src="${encodeXML(url)}"></video>`;
+    }
+
+    /** Áudio de visualização única: controle nativo sem download. */
+    audioHtml(url) {
+      return `<audio class="rsAudioEl" controls autoplay controlslist="nodownload" src="${encodeXML(url)}"></audio>`;
     }
 
     /** Anexo só com conversa aberta e composer visível (canal "só admins publicam" para membro comum fica fora). */

@@ -38,6 +38,26 @@ export interface NewConversationInput {
     OnlyAdminsCanPost: boolean;
 }
 
+export interface GroupInvitePreview {
+    Conversation_ID?: string;
+    Kind?: string;
+    Name?: string;
+    Description?: string;
+    AvatarMimeType?: string;
+    AvatarVersion?: number;
+    MemberCount?: number;
+    IsMember?: boolean;
+    Status?: string;
+    ExpiresAt?: string;
+}
+
+export interface GroupInviteCreated {
+    ID?: string;
+    Token?: string;
+    ExpiresAt?: string;
+    MaxUses?: number;
+}
+
 /** Update group das linhas de Members (fixar, silenciar, arquivar). */
 export const MEMBERSHIP_GROUP = "membership";
 
@@ -46,8 +66,8 @@ export default class ChatService {
 
     public constructor(private readonly model: ODataModel) { }
 
-    /** Com UploadId, Text é a legenda opcional: sem legenda o parâmetro é omitido. */
-    public async sendMessage(ConversationId: string, Text: string | undefined, ReplyToId?: string, UploadId?: string): Promise<void> {
+    /** Com UploadId, Text é a legenda opcional: sem legenda o parâmetro é omitido. IsViewOnce só vale com mídia sem legenda. */
+    public async sendMessage(ConversationId: string, Text: string | undefined, ReplyToId?: string, UploadId?: string, IsViewOnce?: boolean): Promise<void> {
         const operation = this.model.bindContext("/SendMessage(...)");
 
         operation.setParameter("Conversation_ID", ConversationId);
@@ -62,6 +82,10 @@ export default class ChatService {
 
         if (UploadId) {
             operation.setParameter("Upload_ID", UploadId);
+        }
+
+        if (IsViewOnce) {
+            operation.setParameter("IsViewOnce", true);
         }
 
         await operation.invoke();
@@ -121,6 +145,24 @@ export default class ChatService {
 
     public async joinChannel(ConversationId: string): Promise<void> {
         await this.invoke("JoinChannel", { Conversation_ID: ConversationId });
+    }
+
+    public async createGroupInvite(ConversationId: string, ExpiresInHours: number, MaxUses: number): Promise<GroupInviteCreated> {
+        return this.invokeWithResult<GroupInviteCreated>("CreateGroupInvite", { Conversation_ID: ConversationId, ExpiresInHours, MaxUses });
+    }
+
+    public async previewGroupInvite(Token: string): Promise<GroupInvitePreview> {
+        return this.invokeWithResult<GroupInvitePreview>("PreviewGroupInvite", { Token });
+    }
+
+    public async acceptGroupInvite(Token: string): Promise<string> {
+        const conversation = await this.invokeWithResult<{ ID: string }>("AcceptGroupInvite", { Token });
+
+        return conversation.ID;
+    }
+
+    public async revokeGroupInvite(Invite_ID: string): Promise<void> {
+        await this.invoke("RevokeGroupInvite", { Invite_ID });
     }
 
     /** Mensagem com remetente e conversa para montar o aviso local; undefined se não puder ser lida. */

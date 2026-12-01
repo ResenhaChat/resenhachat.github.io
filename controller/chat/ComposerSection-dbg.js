@@ -54,6 +54,16 @@ sap.ui.define(["sap/ui/Device"], function (Device) {
       }
     };
 
+    /** Botão principal: com texto envia; com o campo vazio começa a gravar o áudio. */
+    onPrimary = () => {
+      const draft = this.controller.getUiModel().getProperty("/draft").trim();
+      if (draft) {
+        void this.onSend();
+      } else {
+        void this.controller.audio.onStart();
+      }
+    };
+
     /** Enter durante a composição de IME (acentos, CJK) confirma a escolha e não envia. */
     isComposing(event) {
       return event.originalEvent?.isComposing === true;

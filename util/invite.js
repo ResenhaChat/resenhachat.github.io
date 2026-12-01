@@ -1,0 +1,2 @@
+sap.ui.define([],function(){"use strict";const e="resenha.pendingInvite";const n=/^#\/join\/([^/?]+)/;function t(e){try{return decodeURIComponent(e)}catch{return e}}function o(o=window.location.hash){const i=n.exec(o);if(i){sessionStorage.setItem(e,t(i[1]))}}function i(){const n=sessionStorage.getItem(e);if(n){sessionStorage.removeItem(e)}return n}var s={__esModule:true};s.decodeInviteToken=t;s.rememberPendingInvite=o;s.takePendingInvite=i;return s});
+//# sourceMappingURL=invite.js.map

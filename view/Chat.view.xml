@@ -217,7 +217,7 @@
                             parameters: {
                                 $$ownRequest: true,
                                 $orderby: 'createdAt desc',
-                                $expand: 'Sender($select=ID,DisplayName,Username,AvatarMimeType,AvatarVersion),Attachment($select=ID,Kind,MimeType,FileName,Size,Width,Height,DurationSeconds,ThumbnailMimeType)'
+                                $expand: 'Sender($select=ID,DisplayName,Username,AvatarMimeType,AvatarVersion),Attachment($select=ID,Kind,MimeType,FileName,Size,Width,Height,DurationSeconds,ThumbnailMimeType),Conversation($select=Kind)'
                             },
                             events: { dataReceived: '.onDataReceived' }
                         }">
@@ -241,7 +241,7 @@
                                     <VBox class="rsBubble" renderType="Bare">
                                         <Text text="{Sender/DisplayName}" maxLines="1" class="rsSender" />
                                         <VBox class="rsMedia" renderType="Bare"
-                                            visible="{parts: [{path: 'Kind', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isMediaMessage'}">
+                                            visible="{parts: [{path: 'Kind', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}, {path: 'IsViewOnce', targetType: 'any'}], formatter: '.formatter.isRegularMedia'}">
                                             <VBox class="rsMediaFrame" renderType="Bare"
                                                 visible="{parts: [{path: 'Kind', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isPictureMessage'}">
                                                 <Image class="rsMediaThumb" densityAware="false" alt="{i18n>openMedia}" press=".media.onOpenViewer"
@@ -272,8 +272,40 @@
                                                 </HBox>
                                             </VBox>
                                         </VBox>
-                                        <Text class="rsText"
-                                            text="{parts: [{path: 'Text', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.messageText'}" />
+                                        <VBox class="rsAudio" renderType="Bare"
+                                            visible="{parts: [{path: 'Kind', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}, {path: 'IsViewOnce', targetType: 'any'}], formatter: '.formatter.isAudioMessage'}">
+                                            <HBox class="rsAudioControls" renderType="Bare" alignItems="Center">
+                                                <Button class="rsAudioPlay" type="Transparent"
+                                                    busy="{parts: [{path: 'ID', targetType: 'any'}, {path: 'playback>/players'}], formatter: '.formatter.playbackLoading'}"
+                                                    icon="{parts: [{path: 'ID', targetType: 'any'}, {path: 'playback>/players'}], formatter: '.formatter.playbackIcon'}"
+                                                    tooltip="{parts: [{path: 'ID', targetType: 'any'}, {path: 'playback>/players'}], formatter: '.formatter.playbackTooltip'}"
+                                                    press=".playback.onTogglePlay" />
+                                                <Slider class="rsAudioSeek" width="100%" min="0" max="100" step="0.1" showAdvancedTooltip="false"
+                                                    tooltip="{i18n>seekAudio}"
+                                                    value="{parts: [{path: 'Attachment/DurationSeconds', targetType: 'any'}, {path: 'ID', targetType: 'any'}, {path: 'playback>/players'}], formatter: '.formatter.playbackPercent'}"
+                                                    change=".playback.onSeek" />
+                                            </HBox>
+                                            <HBox class="rsAudioMeta" renderType="Bare" justifyContent="SpaceBetween" alignItems="Center">
+                                                <Text class="rsAudioTime"
+                                                    text="{parts: [{path: 'Attachment/DurationSeconds', targetType: 'any'}, {path: 'ID', targetType: 'any'}, {path: 'playback>/players'}], formatter: '.formatter.playbackTime'}" />
+                                                <Button class="rsAudioRate" type="Transparent" tooltip="{i18n>playbackSpeed}"
+                                                    text="{parts: [{path: 'ID', targetType: 'any'}, {path: 'playback>/players'}], formatter: '.formatter.playbackRate'}"
+                                                    press=".playback.onCycleRate" />
+                                            </HBox>
+                                        </VBox>
+                                        <VBox class="rsViewOnce" renderType="Bare"
+                                            visible="{parts: [{path: 'DeletedAt', targetType: 'any'}, {path: 'IsViewOnce', targetType: 'any'}], formatter: '.formatter.isViewOnceMessage'}">
+                                            <Button class="rsViewOncePill" type="Transparent"
+                                                icon="{path: 'Kind', targetType: 'any', formatter: '.formatter.viewOnceIcon'}"
+                                                text="{path: 'Kind', targetType: 'any', formatter: '.formatter.viewOnceLabel'}"
+                                                enabled="{parts: [{path: 'Sender/ID', targetType: 'any'}, {path: 'session>/user/ID'}, {path: 'ViewedByMe', targetType: 'any'}, {path: 'IsExpired', targetType: 'any'}], formatter: '.formatter.canOpenViewOnce'}"
+                                                press=".viewOnce.onOpen" />
+                                            <Text class="rsViewOnceStatus"
+                                                text="{parts: [{path: 'Sender/ID', targetType: 'any'}, {path: 'session>/user/ID'}, {path: 'ViewedByMe', targetType: 'any'}, {path: 'ViewCount', targetType: 'any'}, {path: 'IsExpired', targetType: 'any'}, {path: 'Conversation/Kind', targetType: 'any'}], formatter: '.formatter.viewOnceStatus'}" />
+                                        </VBox>
+                                        <FormattedText class="rsText"
+                                            htmlText="{parts: [{path: 'Text', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.messageHtml'}"
+                                            convertLinksToAnchorTags="ProtocolOnly" />
                                         <HBox class="rsMeta" renderType="Bare" justifyContent="End" alignItems="Center">
                                             <Text class="rsEdited" text="{i18n>edited}"
                                                 visible="{parts: [{path: 'EditedAt', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isEdited'}" />
@@ -294,16 +326,39 @@
                 </ScrollContainer>
 
                 <HBox id="composer" class="rsComposer" renderType="Bare" alignItems="End"
-                    visible="{parts: [{path: 'OnlyAdminsCanPost', targetType: 'any'}, {path: 'MyRole', targetType: 'any'}], formatter: '.formatter.canPostHere'}">
+                    visible="{parts: [{path: 'OnlyAdminsCanPost', targetType: 'any'}, {path: 'MyRole', targetType: 'any'}, {path: 'ui>/recorder/active'}], formatter: '.formatter.composerVisible'}">
                     <core:InvisibleText id="composerLabel" text="{i18n>composerPlaceholder}" />
                     <Button id="attachButton" class="rsRoundBtn rsAttachBtn" type="Transparent" icon="sap-icon://attachment"
                         tooltip="{i18n>attach}" press=".media.onOpenAttachMenu" />
                     <TextArea id="composerInput" class="rsComposerInput" width="100%" rows="1" growing="true"
                         growingMaxLines="6" valueLiveUpdate="true" value="{ui>/draft}" ariaLabelledBy="composerLabel"
                         placeholder="{i18n>composerPlaceholder}" liveChange=".composer.onLiveChange" />
-                    <Button id="sendButton" class="rsSendButton" icon="sap-icon://paper-plane" type="Emphasized"
-                        tooltip="{i18n>sendTooltip}" press=".composer.onSend"
-                        enabled="{parts: [{path: 'ui>/draft'}, {path: 'ui>/sending'}], formatter: '.formatter.canSend'}" />
+                    <Button id="sendButton" class="rsSendButton" type="Emphasized"
+                        icon="{path: 'ui>/draft', formatter: '.formatter.primaryIcon'}"
+                        tooltip="{path: 'ui>/draft', formatter: '.formatter.primaryTooltip'}" press=".composer.onPrimary"
+                        enabled="{= !${ui>/sending} }" />
+                </HBox>
+                <HBox id="recordBar" class="rsComposer rsRecordBar" renderType="Bare" alignItems="Center"
+                    visible="{ui>/recorder/active}">
+                    <Button id="recordDiscardButton" class="rsRoundBtn" type="Transparent" icon="sap-icon://delete"
+                        tooltip="{path: 'ui>/recorder/uploading', formatter: '.formatter.discardTooltip'}" press=".audio.onDiscard" />
+                    <HBox class="rsRecordInfo" renderType="Bare" alignItems="Center">
+                        <HBox class="rsRecordDot" renderType="Bare">
+                            <customData>
+                                <core:CustomData key="rs-live" writeToDom="true" value="{= ${ui>/recorder/live} ? 'true' : 'false' }" />
+                            </customData>
+                        </HBox>
+                        <Text class="rsRecordTime" text="{path: 'ui>/recorder/seconds', formatter: '.formatter.durationLabel'}" />
+                        <Text class="rsRecordStatus" maxLines="1"
+                            text="{parts: [{path: 'ui>/recorder/live'}, {path: 'ui>/recorder/uploading'}, {path: 'ui>/recorder/starting'}], formatter: '.formatter.recordStatus'}" />
+                        <ProgressIndicator class="rsRecordProgress" percentValue="{ui>/recorder/progress}" showValue="false" state="None"
+                            visible="{ui>/recorder/uploading}" />
+                    </HBox>
+                    <ToggleButton id="recordViewOnce" class="rsRoundBtn" type="Transparent" icon="sap-icon://show"
+                        pressed="{ui>/recorder/viewOnce}" enabled="{= !${ui>/recorder/uploading} }"
+                        tooltip="{path: 'ui>/recorder/viewOnce', formatter: '.formatter.viewOnceToggleTooltip'}" />
+                    <Button id="recordSendButton" class="rsSendButton" type="Emphasized" icon="sap-icon://paper-plane"
+                        tooltip="{i18n>sendAudio}" press=".audio.onSend" enabled="{= !${ui>/recorder/uploading} }" />
                 </HBox>
                 <HBox id="readOnlyNote" class="rsReadOnlyNote" renderType="Bare" alignItems="Center" justifyContent="Center"
                     visible="{parts: [{path: 'OnlyAdminsCanPost', targetType: 'any'}, {path: 'MyRole', targetType: 'any'}], formatter: '.formatter.cannotPostHere'}">

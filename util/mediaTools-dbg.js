@@ -12,7 +12,8 @@ sap.ui.define(["./pickFile", "./pdfjs", "./timeout"], function (___pickFile, ___
   const LIMITS = {
     Image: 10 * MB,
     Video: 25 * MB,
-    File: 25 * MB
+    File: 25 * MB,
+    Audio: 6 * MB
   };
   const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
   const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];

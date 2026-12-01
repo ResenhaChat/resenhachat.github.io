@@ -1,0 +1,36 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+>
+    <Dialog id="joinGroupDialog" title="{i18n>inviteJoinTitle}" contentWidth="26rem"
+        stretch="{device>/system/phone}" class="rsPeopleDialog rsInviteDialog">
+        <content>
+            <VBox class="rsPeopleBody rsInviteJoinBody" renderType="Bare" alignItems="Center">
+                <core:Icon src="sap-icon://group" decorative="true" class="rsInviteIcon" />
+                <Title text="{compose>/name}" titleStyle="H4" class="rsInviteGroupName"
+                    visible="{= !!${compose>/name} }" />
+                <Text text="{compose>/description}" class="rsInviteGroupDescription"
+                    visible="{= !!${compose>/description} }" />
+                <Text class="rsInviteMeta"
+                    text="{path: 'compose>/memberCount', formatter: '.formatter.memberCountText'}"
+                    visible="{= !!${compose>/memberCount} }" />
+                <Text class="rsInviteStatus"
+                    text="{path: 'compose>/status', formatter: '.formatter.inviteStatusText'}" />
+                <Text class="rsInviteMeta"
+                    text="{path: 'compose>/expiresAt', formatter: '.formatter.inviteExpiryText'}"
+                    visible="{= !!${compose>/expiresAt} }" />
+                <Text class="rsInviteLinkNote"
+                    text="{path: 'compose>/status', formatter: '.formatter.inviteStatusHint'}"
+                    visible="{path: 'compose>/status', formatter: '.formatter.inviteHasStatusHint'}" />
+            </VBox>
+        </content>
+        <beginButton>
+            <Button text="{path: 'compose>/status', formatter: '.formatter.inviteJoinLabel'}" type="Emphasized"
+                class="rsGradientBtn" press=".onAccept"
+                enabled="{path: 'compose>/status', formatter: '.formatter.inviteCanJoin'}" />
+        </beginButton>
+        <endButton>
+            <Button text="{i18n>closeDialog}" type="Transparent" class="rsGhostBtn" press=".onCloseJoin" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>

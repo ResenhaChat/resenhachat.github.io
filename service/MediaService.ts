@@ -15,6 +15,12 @@ export interface UploadMeta {
     durationSeconds?: number;
 }
 
+/** Legenda e visualização única da mensagem que leva o upload (mídia de visualização única não tem legenda). */
+export interface MediaMessage {
+    caption: string;
+    viewOnce: boolean;
+}
+
 export type ProgressHandler = (fraction: number) => void;
 
 const THUMBNAIL_MIME = "image/jpeg";
@@ -35,9 +41,19 @@ function abortError(): Error {
     return Object.assign(new Error("aborted"), { name: "AbortError" });
 }
 
+/** Mensagem de erro do servidor (JSON { error: { message } }); vazia se o corpo não estiver nesse formato. */
+function errorMessage(body: string): string {
+    try {
+        return (JSON.parse(body) as { error?: { message?: string } }).error?.message ?? "";
+    } catch {
+        return "";
+    }
+}
+
 /**
- * Upload e avatar de mídia: a reserva do upload é uma action OData (ChatService); o binário vai por XHR
- * porque o OData V4 não envia corpo bruto com progresso. É o único lugar fora de auth/ com rede para isso.
+ * Mídia: a reserva do upload é uma action OData (ChatService); o binário de envio vai por XHR (o OData V4 não envia corpo
+ * bruto com progresso) e a leitura de anexo (áudio do player, visualização única) é um GET por fetch com Bearer, sem cache.
+ * É o único lugar fora de auth/ com rede para isso.
  */
 export default class MediaService {
 
@@ -61,6 +77,15 @@ export default class MediaService {
         return uploadId;
     }
 
+    /** Última etapa de todo envio de mídia: cancelado não manda a mensagem; o SendMessage leva o Upload_ID. */
+    public async sendUploaded(conversationId: string, uploadId: string, message: MediaMessage, signal?: AbortSignal): Promise<void> {
+        if (signal?.aborted) {
+            throw abortError();
+        }
+
+        await this.chatService.sendMessage(conversationId, message.caption || undefined, undefined, uploadId, message.viewOnce);
+    }
+
     public uploadThumbnail(uploadId: string, thumbnail: Blob, signal?: AbortSignal): Promise<void> {
         return this.request("PUT", `Uploads(${uploadId})/Thumbnail`, thumbnail, THUMBNAIL_MIME, undefined, signal);
     }
@@ -72,6 +97,25 @@ export default class MediaService {
 
     public deleteAvatar(owner: string): Promise<void> {
         return this.request("DELETE", `${owner}/Avatar`);
+    }
+
+    /** Baixa o Content de um anexo como Blob (Bearer, sem token na URL, sem cache). Na visualização única, esse GET registra a visualização. */
+    public fetchBlob(attachmentId: string, signal?: AbortSignal): Promise<Blob> {
+        return this.renewOnce(() => this.download(`Attachments(${attachmentId})/Content`, signal), signal);
+    }
+
+    private async download(resource: string, signal?: AbortSignal): Promise<Blob> {
+        const response = await fetch(`${getRuntimeConfig().chatService}${resource}`, {
+            headers: { Authorization: `Bearer ${this.auth.getAccessToken() ?? ""}` },
+            cache: "no-store",
+            signal
+        });
+
+        if (!response.ok) {
+            throw new MediaRequestError(errorMessage(await response.text().catch(() => "")), response.status);
+        }
+
+        return response.blob();
     }
 
     /** Repete uma vez após 401 (renovando a sessão), exceto se o envio já foi cancelado. */
@@ -125,17 +169,9 @@ export default class MediaService {
         });
     }
 
-    /** Mensagem de erro do servidor (JSON { error: { message } }), com o status para o 401 e o 413. */
+    /** Mensagem de erro do servidor, com o status para o 401 e o 413. */
     private toError(xhr: XMLHttpRequest): MediaRequestError {
-        let message = "";
-
-        try {
-            message = (JSON.parse(xhr.responseText) as { error?: { message?: string } }).error?.message ?? "";
-        } catch {
-            message = "";
-        }
-
-        return new MediaRequestError(message, xhr.status);
+        return new MediaRequestError(errorMessage(xhr.responseText), xhr.status);
     }
 
 }

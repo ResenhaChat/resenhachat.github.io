@@ -3,6 +3,7 @@ sap.ui.define(["../auth/RuntimeConfig", "../util/errors"], function (___auth_Run
 
   const getRuntimeConfig = ___auth_RuntimeConfig["getRuntimeConfig"];
   const isUnauthorized = ___util_errors["isUnauthorized"];
+  /** Legenda e visualização única da mensagem que leva o upload (mídia de visualização única não tem legenda). */
   const THUMBNAIL_MIME = "image/jpeg";
   const SUCCESS_MIN = 200;
   const SUCCESS_MAX = 299;
@@ -20,9 +21,19 @@ sap.ui.define(["../auth/RuntimeConfig", "../util/errors"], function (___auth_Run
     });
   }
 
+  /** Mensagem de erro do servidor (JSON { error: { message } }); vazia se o corpo não estiver nesse formato. */
+  function errorMessage(body) {
+    try {
+      return JSON.parse(body).error?.message ?? "";
+    } catch {
+      return "";
+    }
+  }
+
   /**
-   * Upload e avatar de mídia: a reserva do upload é uma action OData (ChatService); o binário vai por XHR
-   * porque o OData V4 não envia corpo bruto com progresso. É o único lugar fora de auth/ com rede para isso.
+   * Mídia: a reserva do upload é uma action OData (ChatService); o binário de envio vai por XHR (o OData V4 não envia corpo
+   * bruto com progresso) e a leitura de anexo (áudio do player, visualização única) é um GET por fetch com Bearer, sem cache.
+   * É o único lugar fora de auth/ com rede para isso.
    */
   class MediaService {
     constructor(chatService, auth) {
@@ -45,6 +56,14 @@ sap.ui.define(["../auth/RuntimeConfig", "../util/errors"], function (___auth_Run
       await this.request("PUT", `Uploads(${uploadId})/Content`, body, meta.mimeType, onProgress, signal);
       return uploadId;
     }
+
+    /** Última etapa de todo envio de mídia: cancelado não manda a mensagem; o SendMessage leva o Upload_ID. */
+    async sendUploaded(conversationId, uploadId, message, signal) {
+      if (signal?.aborted) {
+        throw abortError();
+      }
+      await this.chatService.sendMessage(conversationId, message.caption || undefined, undefined, uploadId, message.viewOnce);
+    }
     uploadThumbnail(uploadId, thumbnail, signal) {
       return this.request("PUT", `Uploads(${uploadId})/Thumbnail`, thumbnail, THUMBNAIL_MIME, undefined, signal);
     }
@@ -55,6 +74,24 @@ sap.ui.define(["../auth/RuntimeConfig", "../util/errors"], function (___auth_Run
     }
     deleteAvatar(owner) {
       return this.request("DELETE", `${owner}/Avatar`);
+    }
+
+    /** Baixa o Content de um anexo como Blob (Bearer, sem token na URL, sem cache). Na visualização única, esse GET registra a visualização. */
+    fetchBlob(attachmentId, signal) {
+      return this.renewOnce(() => this.download(`Attachments(${attachmentId})/Content`, signal), signal);
+    }
+    async download(resource, signal) {
+      const response = await fetch(`${getRuntimeConfig().chatService}${resource}`, {
+        headers: {
+          Authorization: `Bearer ${this.auth.getAccessToken() ?? ""}`
+        },
+        cache: "no-store",
+        signal
+      });
+      if (!response.ok) {
+        throw new MediaRequestError(errorMessage(await response.text().catch(() => "")), response.status);
+      }
+      return response.blob();
     }
 
     /** Repete uma vez após 401 (renovando a sessão), exceto se o envio já foi cancelado. */
@@ -103,15 +140,9 @@ sap.ui.define(["../auth/RuntimeConfig", "../util/errors"], function (___auth_Run
       });
     }
 
-    /** Mensagem de erro do servidor (JSON { error: { message } }), com o status para o 401 e o 413. */
+    /** Mensagem de erro do servidor, com o status para o 401 e o 413. */
     toError(xhr) {
-      let message = "";
-      try {
-        message = JSON.parse(xhr.responseText).error?.message ?? "";
-      } catch {
-        message = "";
-      }
-      return new MediaRequestError(message, xhr.status);
+      return new MediaRequestError(errorMessage(xhr.responseText), xhr.status);
     }
   }
   return MediaService;
