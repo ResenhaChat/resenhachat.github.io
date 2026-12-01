@@ -1,12 +1,14 @@
-sap.ui.define(["../../model/formatter", "../../util/errors"], function (__formatter, ____util_errors) {
+sap.ui.define(["sap/base/Log", "../../model/formatter", "../../util/errors"], function (Log, __formatter, ____util_errors) {
   "use strict";
 
   function _interopRequireDefault(obj) {
     return obj && obj.__esModule && typeof obj.default !== "undefined" ? obj.default : obj;
   }
   const formatter = _interopRequireDefault(__formatter);
+  const errorDetail = ____util_errors["errorDetail"];
   const isNotFound = ____util_errors["isNotFound"];
   const isUnauthorized = ____util_errors["isUnauthorized"];
+  /** Caminho de side effect do OData V4: propriedade simples ou navegação (ex.: a coleção de reações). */
   const NEW_MESSAGE_ANIMATION_MS = 400;
   const ACCENT_CLASSES = Array.from({
     length: 10
@@ -14,10 +16,18 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
   const MEMBERS_LIMIT = 500;
   const NEAR_BOTTOM_PX = 80;
   const CONVERSATION_GROUP = "conversation";
+  /** Vários tiques chegam em rajada (um por leitor): uma única releitura no fim da rajada. */
+  const RECEIPT_DEBOUNCE_MS = 300;
   /** Campos que mudam quando alguém abre uma visualização única (relidos só na mensagem afetada). */
   const VIEW_ONCE_FIELDS = ["ViewedByMe", "ViewCount", "IsExpired"];
   /** Campos que mudam quando alguém edita o texto ou a legenda (relidos só na mensagem afetada). */
   const EDIT_FIELDS = ["Text", "EditedAt", "CanEdit"];
+  /** Campos que mudam quando alguém reage à mensagem: a minha reação e os contadores dos chips. */
+  const REACTION_FIELDS = ["MyReaction", {
+    $NavigationPropertyPath: "ReactionCounts"
+  }];
+  /** Tique das minhas mensagens: muda quando o outro recebe ou lê. */
+  const RECEIPT_FIELDS = ["ReceiptStatus"];
   /** Campos que mudam quando a mensagem é apagada para todos: a linha perde texto e anexo e passa a não ter ações. */
   const DELETE_PATHS = ["DeletedAt", "Text", "CanEdit", "CanDelete", {
     $NavigationPropertyPath: "Attachment"
@@ -47,6 +57,10 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
     unreadCount = 0;
     seenMessageIds = new Set();
     names = new Map();
+    /** Mensagens com releitura de reação em andamento, e as que receberam novo evento durante ela. */
+    reactionsInFlight = new Set();
+    reactionsDirty = new Set();
+
     /** Mensagem própria não recarrega nem marca como lida: o envio já atualiza a lista. */
     onMessageCreated = payload => {
       if (payload.ConversationId === this.leavingConversationId) {
@@ -96,6 +110,27 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
         void this.applyDeletion(payload.MessageId);
       }
     };
+    onMessageReacted = payload => {
+      if (payload.ConversationId === this.conversationId) {
+        void this.refreshReaction(payload.MessageId);
+      }
+    };
+
+    /** Alguém leu ou recebeu na conversa aberta: só o tique das minhas mensagens muda. */
+    onReceiptChanged = payload => {
+      if (payload.ConversationId !== this.conversationId || this.isOnlyMe(payload)) {
+        return;
+      }
+      window.clearTimeout(this.receiptTimer);
+      this.receiptTimer = window.setTimeout(() => this.refreshMyReceipts(), RECEIPT_DEBOUNCE_MS);
+    };
+
+    /** Evento só sobre mim (MarkAsRead em outra aba, ou entrega só para mim) não muda tique de ninguém. */
+    isOnlyMe(payload) {
+      const userIds = "UserIds" in payload ? payload.UserIds : [payload.UserId];
+      const myId = this.controller.getMyId();
+      return userIds.every(userId => userId === myId);
+    }
     onReconnected = () => {
       if (this.conversationId) {
         this.refreshMessages();
@@ -135,6 +170,9 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
       realtime.on("message.viewed", this.onMessageViewed);
       realtime.on("message.updated", this.onMessageUpdated);
       realtime.on("message.deleted", this.onMessageDeleted);
+      realtime.on("message.reacted", this.onMessageReacted);
+      realtime.on("conversation.read", this.onReceiptChanged);
+      realtime.on("conversation.delivered", this.onReceiptChanged);
       realtime.on("reconnected", this.onReconnected);
       realtime.on("conversation.updated", this.onConversationChanged);
       realtime.on("conversation.left", this.onConversationLeft);
@@ -149,11 +187,15 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
       realtime.off("message.viewed", this.onMessageViewed);
       realtime.off("message.updated", this.onMessageUpdated);
       realtime.off("message.deleted", this.onMessageDeleted);
+      realtime.off("message.reacted", this.onMessageReacted);
+      realtime.off("conversation.read", this.onReceiptChanged);
+      realtime.off("conversation.delivered", this.onReceiptChanged);
       realtime.off("reconnected", this.onReconnected);
       realtime.off("conversation.updated", this.onConversationChanged);
       realtime.off("conversation.left", this.onConversationLeft);
       realtime.off("members.changed", this.onConversationChanged);
       realtime.off("user.updated", this.onUserUpdated);
+      window.clearTimeout(this.receiptTimer);
       this.unsubscribePresence?.();
       document.removeEventListener("visibilitychange", this.onVisibilityChange);
     }
@@ -281,6 +323,7 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
         return;
       }
       this.controller.messageActions.markQuote(item);
+      this.controller.reactions.syncChips(item);
       const isSystem = message.Kind === "System";
       const startsDay = !previous || !formatter.sameDay(message.createdAt, previous.createdAt);
       const separator = item.getContent()[0].getItems()[0];
@@ -336,6 +379,8 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
       this.controller.media.closeViewerOf(messageId);
       this.controller.pdfViewer.closeOf(messageId);
       this.controller.forward.closeFor(messageId);
+      this.controller.info.closeFor(messageId);
+      this.controller.reactions.closeFor(messageId);
       this.refreshQuotesOf(messageId, DELETED_QUOTE_PATHS);
       await this.findContext(messageId)?.requestSideEffects(DELETE_PATHS, "$auto").catch(() => undefined);
     }
@@ -346,6 +391,54 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
     }
     findContext(messageId) {
       return this.getBinding()?.getAllCurrentContexts().find(context => context.getProperty("ID") === messageId);
+    }
+    findItem(messageId) {
+      return this.getList().getItems().find(item => item.getBindingContext()?.getProperty("ID") === messageId);
+    }
+
+    /** Reação mudou (minha ou de outro): relê a bolha, sincroniza os chips e o diálogo de Informações. Uma releitura por mensagem; evento durante ela pede só mais uma. */
+    async refreshReaction(messageId) {
+      if (this.reactionsInFlight.has(messageId)) {
+        this.reactionsDirty.add(messageId);
+        return;
+      }
+      this.reactionsInFlight.add(messageId);
+      try {
+        do {
+          this.reactionsDirty.delete(messageId);
+          await this.reloadReaction(messageId);
+        } while (this.reactionsDirty.has(messageId));
+      } finally {
+        this.reactionsInFlight.delete(messageId);
+      }
+      this.controller.info.onReactionsChanged(messageId);
+    }
+    async reloadReaction(messageId) {
+      if (!this.findContext(messageId)) {
+        return;
+      }
+      await this.refreshMessage(messageId, REACTION_FIELDS).catch(error => Log.warning("Falha ao reler a reação da mensagem", errorDetail(error)));
+      this.refreshChips(messageId);
+    }
+
+    /** Os chips de reação seguem a minha reação: sincroniza o estado "pressed" depois que a bolha é relida. */
+    refreshChips(messageId) {
+      const item = this.findItem(messageId);
+      if (item) {
+        this.controller.reactions.syncChips(item);
+      }
+    }
+
+    /** Tique das minhas mensagens: um único side effect no header context da lista, e só se há mensagem minha ainda não lida (o tique nunca volta de Lida). */
+    refreshMyReceipts() {
+      const binding = this.getBinding();
+      const myId = this.controller.getMyId();
+      const hasPending = binding?.getAllCurrentContexts().some(context => context.getProperty("Sender/ID") === myId && context.getProperty("ReceiptStatus") !== "Read") ?? false;
+      if (!hasPending) {
+        return;
+      }
+      void binding?.getHeaderContext()?.requestSideEffects(RECEIPT_FIELDS, "$auto").catch(error => Log.warning("Falha ao reler os tiques", errorDetail(error)));
+      this.controller.info.refreshReceipts();
     }
 
     /** Recarrega a lista pelo próprio binding ($$ownRequest) para trazer mensagens novas. */
@@ -549,6 +642,7 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
   }
   MessagesSection.VIEW_ONCE_FIELDS = VIEW_ONCE_FIELDS;
   MessagesSection.EDIT_FIELDS = EDIT_FIELDS;
+  MessagesSection.REACTION_FIELDS = REACTION_FIELDS;
   return MessagesSection;
 });
 //# sourceMappingURL=MessagesSection-dbg.js.map

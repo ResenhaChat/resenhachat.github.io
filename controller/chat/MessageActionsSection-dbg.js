@@ -29,6 +29,9 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
     };
     /** Toque longo já abriu o menu: o contextmenu e o clique que o navegador disparam em seguida não repetem a ação. */
     longPressFired = false;
+
+    /** Controle que ancorou o último menu: a barra de reações abre no mesmo lugar. */
+
     constructor(controller) {
       this.controller = controller;
     }
@@ -59,6 +62,17 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
     };
     onForward = event => {
       void this.controller.forward.open(this.contextOf(event).getProperty("ID"));
+    };
+    onReact = event => {
+      if (this.menuAnchor) {
+        this.controller.reactions.openFromMenu(this.menuAnchor, this.contextOf(event));
+      }
+    };
+    onInfo = event => {
+      void this.controller.info.open(this.contextOf(event), true);
+    };
+    onReactions = event => {
+      void this.controller.info.open(this.contextOf(event), false);
     };
     onDelete = event => {
       void this.deleteForAll(this.contextOf(event));
@@ -113,10 +127,12 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
     /** Marca a citação da bolha como controle de teclado: a view não aceita tabindex nem role. */
     markQuote(item) {
       const quote = item.getDomRef()?.querySelector(QUOTE_SELECTOR);
+      const context = item.getBindingContext();
       if (quote) {
         quote.setAttribute("tabindex", "0");
         quote.setAttribute("role", "button");
         quote.setAttribute("aria-label", this.controller.getText("goToQuoted"));
+        quote.setAttribute("data-rs-accent", formatter.quoteAccent(context?.getProperty("ReplyTo/ID"), context?.getProperty("ReplyTo/Sender/ID")));
       }
     }
 
@@ -256,6 +272,7 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
         this.controller.showToast("noMessageActions");
         return;
       }
+      this.menuAnchor = anchor;
       menu.openBy(anchor);
     }
     isVisibleInMenu(item, context) {
@@ -271,7 +288,37 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
       if (item === this.controller.byId("messageMenuDelete")) {
         return this.offersDelete(context);
       }
+      if (item === this.controller.byId("messageMenuReact")) {
+        return this.offersReact(context);
+      }
+      if (item === this.controller.byId("messageMenuInfo")) {
+        return this.offersInfo(context);
+      }
+      if (item === this.controller.byId("messageMenuReactions")) {
+        return this.offersReactions(context);
+      }
       return this.offersCopy(context);
+    }
+
+    /** Reagir vale para qualquer mensagem viva (não aviso do sistema nem apagada). */
+    offersReact(context) {
+      return this.isLive(context);
+    }
+
+    /** Informações da minha mensagem: leitura e reações. */
+    offersInfo(context) {
+      return this.isLive(context) && this.isMine(context);
+    }
+
+    /** Reações de outra pessoa só aparecem quando há alguma reação para ver. */
+    offersReactions(context) {
+      return this.isLive(context) && !this.isMine(context) && (context.getObject("ReactionCounts")?.length ?? 0) > 0;
+    }
+    isLive(context) {
+      return formatter.isReplyable(context.getProperty("Kind"), context.getProperty("DeletedAt"));
+    }
+    isMine(context) {
+      return context.getProperty("Sender/ID") === this.controller.getMyId();
     }
     offersReply(context) {
       return this.canPostHere() && !this.isSending() && formatter.isReplyable(context.getProperty("Kind"), context.getProperty("DeletedAt"));

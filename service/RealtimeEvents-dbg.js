@@ -11,6 +11,10 @@ sap.ui.define([], function () {
 
   /** Mensagem apagada para todos: todos os membros releem a bolha e as citações que a mostram. */
 
+  /** Mensagem recebeu ou trocou uma reação: quem tem a bolha aberta relê MyReaction e ReactionCounts dela. */
+
+  /** Destinatários receberam mensagens até LastDeliveredAt: chega só aos remetentes cujos tiques mudam (UserIds = quem recebeu). */
+
   /** Atividade de quem escreve: digitando, gravando áudio ou enviando mídia. */
 
   /** Perfil ou foto de alguém mudou: quem mostra pessoas relê só o que exibe. */
@@ -21,7 +25,7 @@ sap.ui.define([], function () {
 
   /** cliente -> servidor */
 
-  const SERVER_EVENT_TYPES = ["presence.snapshot", "presence.changed", "message.created", "message.viewed", "message.updated", "message.deleted", "conversation.read", "conversation.created", "conversation.updated", "conversation.left", "members.changed", "typing", "user.updated", "ping", "pong"];
+  const SERVER_EVENT_TYPES = ["presence.snapshot", "presence.changed", "message.created", "message.viewed", "message.updated", "message.deleted", "message.reacted", "conversation.read", "conversation.delivered", "conversation.created", "conversation.updated", "conversation.left", "members.changed", "typing", "user.updated", "ping", "pong"];
   function isServerEventType(value) {
     return typeof value === "string" && SERVER_EVENT_TYPES.includes(value);
   }

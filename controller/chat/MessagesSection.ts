@@ -7,10 +7,14 @@ import type VBox from "sap/m/VBox";
 import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
 import type ODataContextBinding from "sap/ui/model/odata/v4/ODataContextBinding";
 import type Context from "sap/ui/model/odata/v4/Context";
+import Log from "sap/base/Log";
 import type Chat from "../Chat.controller";
 import formatter from "../../model/formatter";
-import { isNotFound, isUnauthorized } from "../../util/errors";
-import type { ChatActivity, ConversationChangedPayload, ConversationLeftPayload, MessageCreatedPayload, MessageDeletedPayload, MessageUpdatedPayload, MessageViewedPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
+import { errorDetail, isNotFound, isUnauthorized } from "../../util/errors";
+import type { ChatActivity, ConversationChangedPayload, ConversationDeliveredPayload, ConversationLeftPayload, ConversationReadPayload, MessageCreatedPayload, MessageDeletedPayload, MessageReactedPayload, MessageUpdatedPayload, MessageViewedPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
+
+/** Caminho de side effect do OData V4: propriedade simples ou navegação (ex.: a coleção de reações). */
+export type SideEffectPath = string | { $NavigationPropertyPath: string };
 
 interface MessageRow {
     ID: string;
@@ -24,10 +28,16 @@ const ACCENT_CLASSES = Array.from({ length: 10 }, (_, index) => `rsAccent${index
 const MEMBERS_LIMIT = 500;
 const NEAR_BOTTOM_PX = 80;
 const CONVERSATION_GROUP = "conversation";
+/** Vários tiques chegam em rajada (um por leitor): uma única releitura no fim da rajada. */
+const RECEIPT_DEBOUNCE_MS = 300;
 /** Campos que mudam quando alguém abre uma visualização única (relidos só na mensagem afetada). */
 export const VIEW_ONCE_FIELDS = ["ViewedByMe", "ViewCount", "IsExpired"];
 /** Campos que mudam quando alguém edita o texto ou a legenda (relidos só na mensagem afetada). */
 export const EDIT_FIELDS = ["Text", "EditedAt", "CanEdit"];
+/** Campos que mudam quando alguém reage à mensagem: a minha reação e os contadores dos chips. */
+export const REACTION_FIELDS: SideEffectPath[] = ["MyReaction", { $NavigationPropertyPath: "ReactionCounts" }];
+/** Tique das minhas mensagens: muda quando o outro recebe ou lê. */
+const RECEIPT_FIELDS = ["ReceiptStatus"];
 /** Campos que mudam quando a mensagem é apagada para todos: a linha perde texto e anexo e passa a não ter ações. */
 const DELETE_PATHS = ["DeletedAt", "Text", "CanEdit", "CanDelete", { $NavigationPropertyPath: "Attachment" }];
 /** Citações que mostram uma mensagem apagada. */
@@ -65,6 +75,13 @@ export default class MessagesSection {
     private readonly names = new Map<string, string>();
 
     private unsubscribePresence?: () => void;
+
+    private receiptTimer?: number;
+
+    /** Mensagens com releitura de reação em andamento, e as que receberam novo evento durante ela. */
+    private readonly reactionsInFlight = new Set<string>();
+
+    private readonly reactionsDirty = new Set<string>();
 
     /** Mensagem própria não recarrega nem marca como lida: o envio já atualiza a lista. */
     private readonly onMessageCreated = (payload: MessageCreatedPayload): void => {
@@ -122,6 +139,30 @@ export default class MessagesSection {
         }
     };
 
+    private readonly onMessageReacted = (payload: MessageReactedPayload): void => {
+        if (payload.ConversationId === this.conversationId) {
+            void this.refreshReaction(payload.MessageId);
+        }
+    };
+
+    /** Alguém leu ou recebeu na conversa aberta: só o tique das minhas mensagens muda. */
+    private readonly onReceiptChanged = (payload: ConversationReadPayload | ConversationDeliveredPayload): void => {
+        if (payload.ConversationId !== this.conversationId || this.isOnlyMe(payload)) {
+            return;
+        }
+
+        window.clearTimeout(this.receiptTimer);
+        this.receiptTimer = window.setTimeout(() => this.refreshMyReceipts(), RECEIPT_DEBOUNCE_MS);
+    };
+
+    /** Evento só sobre mim (MarkAsRead em outra aba, ou entrega só para mim) não muda tique de ninguém. */
+    private isOnlyMe(payload: ConversationReadPayload | ConversationDeliveredPayload): boolean {
+        const userIds = "UserIds" in payload ? payload.UserIds : [payload.UserId];
+        const myId = this.controller.getMyId();
+
+        return userIds.every((userId) => userId === myId);
+    }
+
     private readonly onReconnected = (): void => {
         if (this.conversationId) {
             this.refreshMessages();
@@ -164,6 +205,9 @@ export default class MessagesSection {
         realtime.on("message.viewed", this.onMessageViewed);
         realtime.on("message.updated", this.onMessageUpdated);
         realtime.on("message.deleted", this.onMessageDeleted);
+        realtime.on("message.reacted", this.onMessageReacted);
+        realtime.on("conversation.read", this.onReceiptChanged);
+        realtime.on("conversation.delivered", this.onReceiptChanged);
         realtime.on("reconnected", this.onReconnected);
         realtime.on("conversation.updated", this.onConversationChanged);
         realtime.on("conversation.left", this.onConversationLeft);
@@ -180,11 +224,15 @@ export default class MessagesSection {
         realtime.off("message.viewed", this.onMessageViewed);
         realtime.off("message.updated", this.onMessageUpdated);
         realtime.off("message.deleted", this.onMessageDeleted);
+        realtime.off("message.reacted", this.onMessageReacted);
+        realtime.off("conversation.read", this.onReceiptChanged);
+        realtime.off("conversation.delivered", this.onReceiptChanged);
         realtime.off("reconnected", this.onReconnected);
         realtime.off("conversation.updated", this.onConversationChanged);
         realtime.off("conversation.left", this.onConversationLeft);
         realtime.off("members.changed", this.onConversationChanged);
         realtime.off("user.updated", this.onUserUpdated);
+        window.clearTimeout(this.receiptTimer);
         this.unsubscribePresence?.();
         document.removeEventListener("visibilitychange", this.onVisibilityChange);
     }
@@ -330,6 +378,7 @@ export default class MessagesSection {
         }
 
         this.controller.messageActions.markQuote(item);
+        this.controller.reactions.syncChips(item);
 
         const isSystem = message.Kind === "System";
         const startsDay = !previous || !formatter.sameDay(message.createdAt, previous.createdAt);
@@ -374,7 +423,7 @@ export default class MessagesSection {
     }
 
     /** Só a mensagem afetada relê os campos pedidos; se ela não está na lista carregada, relê a lista. */
-    public async refreshMessage(messageId: string, fields: string[] = VIEW_ONCE_FIELDS): Promise<void> {
+    public async refreshMessage(messageId: string, fields: SideEffectPath[] = VIEW_ONCE_FIELDS): Promise<void> {
         const context = this.findContext(messageId);
 
         if (!context) {
@@ -400,6 +449,8 @@ export default class MessagesSection {
         this.controller.media.closeViewerOf(messageId);
         this.controller.pdfViewer.closeOf(messageId);
         this.controller.forward.closeFor(messageId);
+        this.controller.info.closeFor(messageId);
+        this.controller.reactions.closeFor(messageId);
         this.refreshQuotesOf(messageId, DELETED_QUOTE_PATHS);
         await this.findContext(messageId)?.requestSideEffects(DELETE_PATHS, "$auto").catch(() => undefined);
     }
@@ -413,6 +464,64 @@ export default class MessagesSection {
 
     public findContext(messageId: string): Context | undefined {
         return this.getBinding()?.getAllCurrentContexts().find((context) => context.getProperty("ID") === messageId);
+    }
+
+    public findItem(messageId: string): CustomListItem | undefined {
+        return (this.getList().getItems() as CustomListItem[]).find((item) => item.getBindingContext()?.getProperty("ID") === messageId);
+    }
+
+    /** Reação mudou (minha ou de outro): relê a bolha, sincroniza os chips e o diálogo de Informações. Uma releitura por mensagem; evento durante ela pede só mais uma. */
+    public async refreshReaction(messageId: string): Promise<void> {
+        if (this.reactionsInFlight.has(messageId)) {
+            this.reactionsDirty.add(messageId);
+            return;
+        }
+
+        this.reactionsInFlight.add(messageId);
+
+        try {
+            do {
+                this.reactionsDirty.delete(messageId);
+                await this.reloadReaction(messageId);
+            } while (this.reactionsDirty.has(messageId));
+        } finally {
+            this.reactionsInFlight.delete(messageId);
+        }
+
+        this.controller.info.onReactionsChanged(messageId);
+    }
+
+    private async reloadReaction(messageId: string): Promise<void> {
+        if (!this.findContext(messageId)) {
+            return;
+        }
+
+        await this.refreshMessage(messageId, REACTION_FIELDS).catch((error: unknown) => Log.warning("Falha ao reler a reação da mensagem", errorDetail(error)));
+        this.refreshChips(messageId);
+    }
+
+    /** Os chips de reação seguem a minha reação: sincroniza o estado "pressed" depois que a bolha é relida. */
+    private refreshChips(messageId: string): void {
+        const item = this.findItem(messageId);
+
+        if (item) {
+            this.controller.reactions.syncChips(item);
+        }
+    }
+
+    /** Tique das minhas mensagens: um único side effect no header context da lista, e só se há mensagem minha ainda não lida (o tique nunca volta de Lida). */
+    public refreshMyReceipts(): void {
+        const binding = this.getBinding();
+        const myId = this.controller.getMyId();
+        const hasPending = binding?.getAllCurrentContexts().some((context) => context.getProperty("Sender/ID") === myId && context.getProperty("ReceiptStatus") !== "Read") ?? false;
+
+        if (!hasPending) {
+            return;
+        }
+
+        void binding?.getHeaderContext()?.requestSideEffects(RECEIPT_FIELDS, "$auto")
+            .catch((error: unknown) => Log.warning("Falha ao reler os tiques", errorDetail(error)));
+        this.controller.info.refreshReceipts();
     }
 
     /** Recarrega a lista pelo próprio binding ($$ownRequest) para trazer mensagens novas. */

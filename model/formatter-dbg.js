@@ -59,6 +59,11 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     Revoked: "inviteStatusRevoked",
     Exhausted: "inviteStatusExhausted"
   };
+  const RECEIPT_KEYS = {
+    Sent: "tickSent",
+    Delivered: "tickDelivered",
+    Read: "tickRead"
+  };
   const HTML_ESCAPES = {
     "&": "&amp;",
     "<": "&lt;",
@@ -214,9 +219,6 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     isOnline(userId, online) {
       return !!userId && !!online?.[userId];
     },
-    isMine(senderId, myId) {
-      return String(!!senderId && senderId === myId);
-    },
     /** Atividade dominante de quem está na conversa (gravando > enviando > digitando), ou undefined se ninguém faz nada. */
     dominantActivity(activities) {
       const present = new Set(Object.values(activities ?? {}));
@@ -344,10 +346,6 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     },
     isForwardedLabel(isForwarded, deletedAt) {
       return !!isForwarded && !toDate(deletedAt);
-    },
-    /** Atributo da bolha (CSS): "true" quando a mensagem foi apagada para todos. */
-    deletedFlag(deletedAt) {
-      return String(!!toDate(deletedAt));
     },
     firstName(name) {
       return (name ?? "").trim().split(/\s+/)[0] ?? "";
@@ -680,6 +678,27 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     /** Foto do grupo ou canal: só dono e admin, em conversa que não é Direct. */
     canEditGroupPhoto(role, kind) {
       return formatter.isManager(role) && formatter.isGroupLike(kind);
+    },
+    /** Tique da minha mensagem: ✓ enviada, ✓✓ entregue ou lida. Vazio quando o servidor não manda ReceiptStatus. */
+    receiptGlyph(status) {
+      if (status === "Sent") {
+        return "✓";
+      }
+      return status === "Delivered" || status === "Read" ? "✓✓" : "";
+    },
+    hasReceipt(status) {
+      return !!formatter.receiptGlyph(status);
+    },
+    receiptTooltip(status) {
+      return formatter.receiptGlyph(status) ? getText(RECEIPT_KEYS[status ?? ""] ?? "tickSent") : "";
+    },
+    /** Lista de emojis vazia mostra a mensagem de busca sem resultado. */
+    isEmptyList(items) {
+      return !items?.length;
+    },
+    /** Grupo de Informações só aparece quando tem alguém. */
+    hasItems(items) {
+      return !!items?.length;
     }
   };
   formatter.setFormatterTextProvider = setFormatterTextProvider;

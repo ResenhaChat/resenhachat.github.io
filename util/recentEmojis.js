@@ -1,0 +1,2 @@
+sap.ui.define([],function(){"use strict";const t="resenha.recentEmojis";const e=18;function r(){try{const r=window.localStorage.getItem(t);const n=r?JSON.parse(r):[];return Array.isArray(n)?n.filter(t=>typeof t==="string").slice(0,e):[]}catch{return[]}}function n(n){const o=[n,...r().filter(t=>t!==n)].slice(0,e);try{window.localStorage.setItem(t,JSON.stringify(o))}catch{}return o}var o={__esModule:true};o.loadRecentEmojis=r;o.rememberEmoji=n;return o});
+//# sourceMappingURL=recentEmojis.js.map

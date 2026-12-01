@@ -1,0 +1,2 @@
+sap.ui.define([],function(){"use strict";const t=500;function e(e,n){let o;let r=false;const c=()=>{window.clearTimeout(o);o=undefined};e.attachBrowserEvent("touchstart",()=>{r=false;c();o=window.setTimeout(()=>{r=true;n()},t)});e.attachBrowserEvent("touchmove",c);e.attachBrowserEvent("touchend",c);e.attachBrowserEvent("touchcancel",c);return{consume:()=>{const t=r;r=false;return t}}}var n={__esModule:true};n.attachLongPress=e;return n});
+//# sourceMappingURL=longPress.js.map

@@ -1,0 +1,61 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+>
+    <Dialog id="messageInfoDialog" title="{i18n>infoTitle}" contentWidth="26rem" stretch="{device>/system/phone}" class="rsPeopleDialog rsInfoDialog">
+        <content>
+            <VBox class="rsPeopleBody" renderType="Bare">
+                <VBox class="rsInfoBlock" renderType="Bare" visible="{compose>/showReceipts}">
+                    <Title text="{i18n>infoReceipts}" titleStyle="H5" />
+                    <Text class="rsHint" text="{compose>/channelSummary}" visible="{compose>/isChannel}" />
+                    <VBox renderType="Bare" visible="{= !${compose>/isChannel} }">
+                        <VBox class="rsInfoGroup" renderType="Bare" visible="{path: 'compose>/readers', formatter: '.formatter.hasItems'}">
+                            <Title text="{i18n>infoReadBy}" titleStyle="H6" />
+                            <List id="infoReadersList" showSeparators="None" class="rsPeopleList" items="{compose>/readers}">
+                                <StandardListItem title="{compose>DisplayName}" info="{path: 'compose>At', formatter: '.formatter.time'}" />
+                            </List>
+                        </VBox>
+                        <VBox class="rsInfoGroup" renderType="Bare" visible="{path: 'compose>/delivered', formatter: '.formatter.hasItems'}">
+                            <Title text="{i18n>infoDeliveredTo}" titleStyle="H6" />
+                            <List id="infoDeliveredList" showSeparators="None" class="rsPeopleList" items="{compose>/delivered}">
+                                <StandardListItem title="{compose>DisplayName}" info="{path: 'compose>At', formatter: '.formatter.time'}" />
+                            </List>
+                        </VBox>
+                        <VBox class="rsInfoGroup" renderType="Bare" visible="{path: 'compose>/pending', formatter: '.formatter.hasItems'}">
+                            <Title text="{i18n>infoPending}" titleStyle="H6" />
+                            <List id="infoPendingList" showSeparators="None" class="rsPeopleList" items="{compose>/pending}">
+                                <StandardListItem title="{compose>DisplayName}" />
+                            </List>
+                        </VBox>
+                    </VBox>
+                </VBox>
+                <VBox class="rsInfoBlock" renderType="Bare">
+                    <Title text="{i18n>infoReactions}" titleStyle="H5" />
+                    <List id="infoReactionList" showSeparators="None" noDataText="{i18n>infoNoReactions}" class="rsPeopleList"
+                        items="{path: '/Reactions', suspended: true, parameters: {$expand: 'User($select=ID,DisplayName,AvatarMimeType,AvatarVersion)'}}">
+                        <CustomListItem type="Inactive" class="rsReactionItem">
+                            <HBox class="rsForwardRow" renderType="Bare" alignItems="Center">
+                                <HBox class="rsAvatarWrap" renderType="Bare">
+                                    <Avatar displaySize="XS"
+                                        src="{parts: [
+                                            {path: 'User/ID', targetType: 'any'},
+                                            {path: 'User/AvatarMimeType', targetType: 'any'},
+                                            {path: 'User/AvatarVersion', targetType: 'any'},
+                                            {path: 'session>/mediaToken'}
+                                        ], formatter: '.formatter.personAvatarSrc'}"
+                                        initials="{path: 'User/DisplayName', targetType: 'any', formatter: '.formatter.initials'}"
+                                        backgroundColor="{path: 'User/ID', targetType: 'any', formatter: '.formatter.accent'}" />
+                                </HBox>
+                                <Text text="{User/DisplayName}" maxLines="1" class="rsPersonName" />
+                                <Text text="{Emoji}" class="rsReactionEmoji" />
+                            </HBox>
+                        </CustomListItem>
+                    </List>
+                </VBox>
+            </VBox>
+        </content>
+        <endButton>
+            <Button id="infoClose" text="{i18n>infoClose}" type="Transparent" class="rsGhostBtn" press=".onClose" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>

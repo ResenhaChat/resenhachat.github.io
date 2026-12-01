@@ -7,7 +7,7 @@
 >
     <HBox id="chatPage" class="rsChatPage" width="100%" height="100%" renderType="Bare">
         <customData>
-            <core:CustomData key="rs-view" value="{ui>/mobileView}" writeToDom="true" />
+            <core:CustomData key="rs-view" value="{= ${ui>/mobileView} || '' }" writeToDom="true" />
             <core:CustomData key="rs-details" value="{= ${ui>/detailsOpen} ? 'true' : 'false' }" writeToDom="true" />
         </customData>
 
@@ -219,18 +219,18 @@
                             path: 'Messages',
                             parameters: {
                                 $$ownRequest: true,
-                                $select: 'CanEdit,CanDelete',
+                                $select: 'CanEdit,CanDelete,MyReaction,ReceiptStatus',
                                 $orderby: 'createdAt desc',
-                                $expand: 'Sender($select=ID,DisplayName,Username,AvatarMimeType,AvatarVersion),Attachment($select=ID,Kind,MimeType,FileName,Size,Width,Height,DurationSeconds,ThumbnailMimeType),Conversation($select=Kind)'
+                                $expand: 'Sender($select=ID,DisplayName,Username,AvatarMimeType,AvatarVersion),Attachment($select=ID,Kind,MimeType,FileName,Size,Width,Height,DurationSeconds,ThumbnailMimeType),Conversation($select=Kind),ReactionCounts($orderby=Count desc,Emoji)'
                             },
                             events: { dataReceived: '.onDataReceived' }
                         }">
                         <CustomListItem type="Inactive" class="rsMsgItem">
                             <customData>
                                 <core:CustomData key="rs-mine" writeToDom="true"
-                                    value="{parts: [{path: 'Sender/ID', targetType: 'any'}, {path: 'session>/user/ID'}], formatter: '.formatter.isMine'}" />
+                                    value="{= ${Sender/ID} &amp;&amp; ${Sender/ID} === ${session>/user/ID} ? 'true' : 'false' }" />
                                 <core:CustomData key="rs-deleted" writeToDom="true"
-                                    value="{path: 'DeletedAt', targetType: 'any', formatter: '.formatter.deletedFlag'}" />
+                                    value="{= ${DeletedAt} ? 'true' : 'false' }" />
                             </customData>
                             <VBox renderType="Bare">
                                 <Text class="rsDaySep" visible="false" />
@@ -253,10 +253,6 @@
                                         </HBox>
                                         <VBox class="rsQuote" renderType="Bare"
                                             visible="{parts: [{path: 'ReplyTo/ID', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.hasReply'}">
-                                            <customData>
-                                                <core:CustomData key="rs-accent" writeToDom="true"
-                                                    value="{parts: [{path: 'ReplyTo/ID', targetType: 'any'}, {path: 'ReplyTo/Sender/ID', targetType: 'any'}], formatter: '.formatter.quoteAccent'}" />
-                                            </customData>
                                             <Text class="rsQuoteAuthor" maxLines="1" text="{ReplyTo/Sender/DisplayName}" />
                                             <Text class="rsQuoteText" maxLines="2"
                                                 text="{parts: [{path: 'ReplyTo/Kind', targetType: 'any'}, {path: 'ReplyTo/Text', targetType: 'any'}, {path: 'ReplyTo/Attachment/FileName', targetType: 'any'}, {path: 'ReplyTo/DeletedAt', targetType: 'any'}, {path: 'ReplyTo/IsViewOnce', targetType: 'any'}], formatter: '.formatter.replySnippet'}" />
@@ -335,12 +331,25 @@
                                             <Text class="rsEdited" text="{i18n>edited}"
                                                 visible="{parts: [{path: 'EditedAt', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isEdited'}" />
                                             <Text class="rsTime" text="{path: 'createdAt', targetType: 'any', formatter: '.formatter.time'}" />
+                                            <Text class="rsTick" text="{path: 'ReceiptStatus', targetType: 'any', formatter: '.formatter.receiptGlyph'}"
+                                                visible="{path: 'ReceiptStatus', targetType: 'any', formatter: '.formatter.hasReceipt'}"
+                                                tooltip="{path: 'ReceiptStatus', targetType: 'any', formatter: '.formatter.receiptTooltip'}">
+                                                <customData>
+                                                    <core:CustomData key="rs-receipt" writeToDom="true"
+                                                        value="{= ${ReceiptStatus} || '' }" />
+                                                </customData>
+                                            </Text>
                                         </HBox>
                                     </VBox>
+                                    <Button class="rsMsgReactBtn" type="Transparent" icon="sap-icon://feedback"
+                                        tooltip="{i18n>menuReact}" ariaHasPopup="Dialog" press=".reactions.onOpenBar"
+                                        visible="{parts: [{path: 'Kind', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isReplyable'}" />
                                     <Button class="rsMsgMenuBtn" type="Transparent" icon="sap-icon://slim-arrow-down"
                                         tooltip="{i18n>messageActions}" ariaHasPopup="Menu" press=".messageActions.onOpenMenu"
                                         visible="{parts: [{path: 'Kind', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isReplyable'}" />
                                 </HBox>
+                                <HBox class="rsReactions" renderType="Bare"
+                                    items="{path: 'ReactionCounts', templateShareable: false, factory: '.reactions.createChip'}" />
                                 <HBox class="rsSystemRow" renderType="Bare" justifyContent="Center"
                                     visible="{path: 'Kind', targetType: 'any', formatter: '.formatter.isSystem'}">
                                     <HBox class="rsSystemPill" renderType="Bare" alignItems="Center">
@@ -422,10 +431,13 @@
             </Menu>
 
             <Menu id="messageMenu">
+                <MenuItem id="messageMenuReact" text="{i18n>menuReact}" icon="sap-icon://feedback" press=".messageActions.onReact" />
                 <MenuItem id="messageMenuReply" text="{i18n>menuReply}" icon="sap-icon://response" press=".messageActions.onReply" />
                 <MenuItem id="messageMenuEdit" text="{i18n>menuEdit}" icon="sap-icon://edit" press=".messageActions.onEdit" />
                 <MenuItem id="messageMenuCopy" text="{i18n>menuCopy}" icon="sap-icon://copy" press=".messageActions.onCopy" />
                 <MenuItem id="messageMenuForward" text="{i18n>menuForward}" icon="sap-icon://forward" press=".messageActions.onForward" />
+                <MenuItem id="messageMenuInfo" text="{i18n>menuInfo}" icon="sap-icon://hint" press=".messageActions.onInfo" />
+                <MenuItem id="messageMenuReactions" text="{i18n>menuReactions}" icon="sap-icon://add-favorite" press=".messageActions.onReactions" />
                 <MenuItem id="messageMenuDelete" text="{i18n>menuDelete}" icon="sap-icon://delete" startsSection="true" press=".messageActions.onDelete" />
             </Menu>
 

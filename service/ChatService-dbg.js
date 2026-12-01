@@ -3,6 +3,10 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (
 
   /** Campos de uma mensagem usados no aviso local (com o app aberto em segundo plano). */
 
+  /** Um destinatário da mensagem: quando leu e quando recebeu (null enquanto não aconteceu). */
+
+  /** Função MessageReceipts: só o remetente; em canal Items vem vazio e valem só as contagens. */
+
   /** Update group das linhas de Members (fixar, silenciar, arquivar). */
   const MEMBERSHIP_GROUP = "membership";
 
@@ -60,6 +64,21 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (
     async deleteMessage(Message_ID) {
       await this.invoke("DeleteMessage", {
         Message_ID
+      });
+    }
+
+    /** Reação própria da mensagem: emoji vazio remove. Uma reação por pessoa, o servidor troca a anterior. */
+    async setReaction(Message_ID, Emoji) {
+      await this.invoke("SetReaction", {
+        Message_ID,
+        Emoji
+      });
+    }
+
+    /** Leitura e entrega dos destinatários de uma mensagem minha (função, sem entidade para ligar na lista). */
+    async findReceipts(messageId) {
+      return this.invokeWithResult("MessageReceipts", {
+        Message_ID: messageId
       });
     }
 
