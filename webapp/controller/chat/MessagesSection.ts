@@ -10,7 +10,7 @@ import type Context from "sap/ui/model/odata/v4/Context";
 import type Chat from "../Chat.controller";
 import formatter from "../../model/formatter";
 import { isNotFound, isUnauthorized } from "../../util/errors";
-import type { ConversationChangedPayload, MessageCreatedPayload, MessageViewedPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
+import type { ConversationChangedPayload, ConversationLeftPayload, MessageCreatedPayload, MessageViewedPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
 
 interface MessageRow {
     ID: string;
@@ -34,6 +34,9 @@ export const VIEW_ONCE_FIELDS = ["ViewedByMe", "ViewCount", "IsExpired"];
 export default class MessagesSection {
 
     private conversationId = "";
+
+    /** Conversa que estou deixando: eventos em voo dela não devem mais gerar GET. */
+    private leavingConversationId = "";
 
     private scrollPending = false;
 
@@ -59,6 +62,10 @@ export default class MessagesSection {
 
     /** Mensagem própria não recarrega nem marca como lida: o envio já atualiza a lista. */
     private readonly onMessageCreated = (payload: MessageCreatedPayload): void => {
+        if (payload.ConversationId === this.leavingConversationId) {
+            return;
+        }
+
         if (payload.SenderId) {
             this.controller.getPresence().clearTyping(payload.ConversationId, payload.SenderId);
         }
@@ -108,9 +115,24 @@ export default class MessagesSection {
 
     /** Título, membros ou papel mudaram: relê a conversa aberta (uma vez só, aqui). */
     private readonly onConversationChanged = (payload: ConversationChangedPayload): void => {
-        if (payload.ConversationId === this.conversationId) {
+        if (payload.ConversationId === this.conversationId && payload.ConversationId !== this.leavingConversationId) {
             void this.refreshConversation();
         }
+    };
+
+    /**
+     * Eu saí ou fui removido: nada mais é lido dessa conversa; ao ser removido, o WS não envia members.changed.
+     * @param payload Evento de saída recebido do servidor
+     */
+    private readonly onConversationLeft = (payload: ConversationLeftPayload): void => {
+        if (payload.ConversationId !== this.conversationId || payload.ConversationId === this.leavingConversationId) {
+            return;
+        }
+
+        this.close();
+        this.controller.showToast(payload.Reason === "removed" ? "removedFromConversation" : "leftConversation");
+        this.controller.conversations.refresh();
+        this.controller.navTo("chat", {}, true);
     };
 
     public constructor(private readonly controller: Chat) { }
@@ -122,6 +144,7 @@ export default class MessagesSection {
         realtime.on("message.viewed", this.onMessageViewed);
         realtime.on("reconnected", this.onReconnected);
         realtime.on("conversation.updated", this.onConversationChanged);
+        realtime.on("conversation.left", this.onConversationLeft);
         realtime.on("members.changed", this.onConversationChanged);
         realtime.on("user.updated", this.onUserUpdated);
         this.unsubscribePresence = this.controller.getPresence().onPresenceChange(() => void this.updateSubtitle());
@@ -135,6 +158,7 @@ export default class MessagesSection {
         realtime.off("message.viewed", this.onMessageViewed);
         realtime.off("reconnected", this.onReconnected);
         realtime.off("conversation.updated", this.onConversationChanged);
+        realtime.off("conversation.left", this.onConversationLeft);
         realtime.off("members.changed", this.onConversationChanged);
         realtime.off("user.updated", this.onUserUpdated);
         this.unsubscribePresence?.();
@@ -177,9 +201,23 @@ export default class MessagesSection {
 
     public close(): void {
         this.conversationId = "";
+        this.leavingConversationId = "";
         this.memberIds = [];
         this.controller.getUiModel().setProperty("/conversationId", "");
         (this.controller.byId("messagesPage") as VBox).unbindElement();
+    }
+
+    /**
+     * Chamado antes do DELETE: desvincula a conversa corrente dos eventos que ainda possam chegar.
+     * @param conversationId Conversa que está sendo deixada
+     */
+    public beginLeave(conversationId: string): void {
+        this.leavingConversationId = conversationId;
+    }
+
+    /** O DELETE falhou: a conversa continua aberta e volta a aceitar eventos. */
+    public endLeave(): void {
+        this.leavingConversationId = "";
     }
 
     /** Relê Kind, par do Direct, nº de membros e os membros (para o online) da conversa aberta. */
@@ -253,6 +291,7 @@ export default class MessagesSection {
     };
 
     private leaveConversation(): void {
+        this.close();
         this.controller.showToast("removedFromConversation");
         this.controller.conversations.refresh();
         this.controller.navTo("chat", {}, true);

@@ -57,6 +57,7 @@ export default class ConversationsSection {
         realtime.on("conversation.read", this.onConversationRead);
         realtime.on("conversation.created", this.onRealtimeChange);
         realtime.on("conversation.updated", this.onRealtimeChange);
+        realtime.on("conversation.left", this.onRealtimeChange);
         realtime.on("members.changed", this.onRealtimeChange);
         realtime.on("user.updated", this.onUserUpdated);
         realtime.on("reconnected", this.onRealtimeChange);
@@ -70,6 +71,7 @@ export default class ConversationsSection {
         realtime.off("conversation.read", this.onConversationRead);
         realtime.off("conversation.created", this.onRealtimeChange);
         realtime.off("conversation.updated", this.onRealtimeChange);
+        realtime.off("conversation.left", this.onRealtimeChange);
         realtime.off("members.changed", this.onRealtimeChange);
         realtime.off("user.updated", this.onUserUpdated);
         realtime.off("reconnected", this.onRealtimeChange);

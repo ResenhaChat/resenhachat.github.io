@@ -125,13 +125,18 @@ export default class DetailsSection {
             return;
         }
 
+        // Protege contra eventos em voo da conversa que está sendo deixada (GET e "previous request failed").
+        this.controller.messages.beginLeave(conversationId);
+
         try {
             await this.controller.getChatService().leaveConversation(conversationId);
+            this.controller.messages.close();
             this.close();
             this.controller.showToast("leftConversation");
-            this.controller.conversations.refresh();
             this.controller.navTo("chat", {}, true);
+            this.controller.conversations.refresh();
         } catch (error) {
+            this.controller.messages.endLeave();
             await this.controller.handleError(error, "leaveError");
         }
     };
