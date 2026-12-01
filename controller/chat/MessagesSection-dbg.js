@@ -34,6 +34,14 @@ sap.ui.define(["sap/base/Log", "../../model/formatter", "../../util/errors"], fu
   }];
   /** Citações que mostram uma mensagem apagada. */
   const DELETED_QUOTE_PATHS = ["ReplyTo/Text", "ReplyTo/DeletedAt"];
+  /** Pulo para mensagem mais antiga que isso não carrega a conversa inteira: avisa e para. */
+  const JUMP_LIMIT = 1000;
+  /** Carrega algumas mensagens acima do alvo para ele não ficar na borda da lista. */
+  const JUMP_MARGIN = 10;
+  /** Tempo para a rolagem suave terminar antes de decidir se o botão "ir para o fim" aparece. */
+  const SCROLL_SETTLE_MS = 400;
+  const FLASH_MS = 1200;
+  const FLASH_CLASS = "rsMsgFlash";
 
   /**
    * Cabeçalho + lista de mensagens da conversa aberta (/Conversations(<id>)/Messages).
@@ -45,6 +53,26 @@ sap.ui.define(["sap/base/Log", "../../model/formatter", "../../util/errors"], fu
     /** Conversa que estou deixando: eventos em voo dela não devem mais gerar GET. */
     leavingConversationId = "";
     scrollPending = false;
+
+    /** Mensagem que deve ser revelada assim que a lista a tiver carregado. */
+    revealId = "";
+
+    /** Quantas mensagens (a partir da mais nova) precisam estar na lista para o alvo aparecer. */
+    revealCount = 0;
+    /** Tamanho da lista na última vez que pedimos o restante até o alvo (requestItems soma; não pedir de novo sem mudança). */
+    revealAskedAt = -1;
+    /** O ScrollContainer não tem evento de scroll: a rolagem é lida no DOM, no máximo uma vez por quadro. */
+    onNativeScroll = () => {
+      if (this.scrollFrame === undefined) {
+        this.scrollFrame = window.requestAnimationFrame(() => {
+          this.scrollFrame = undefined;
+          this.updateScrollEndButton();
+        });
+      }
+    };
+    scrollDelegate = {
+      onAfterRendering: () => this.attachScroll()
+    };
     isFirstRender = true;
     memberIds = [];
 
@@ -180,6 +208,8 @@ sap.ui.define(["sap/base/Log", "../../model/formatter", "../../util/errors"], fu
       realtime.on("user.updated", this.onUserUpdated);
       this.unsubscribePresence = this.controller.getPresence().onPresenceChange(() => void this.updateSubtitle());
       document.addEventListener("visibilitychange", this.onVisibilityChange);
+      this.controller.byId("messageScroll").addEventDelegate(this.scrollDelegate);
+      this.attachScroll();
     }
     destroy() {
       const realtime = this.controller.getRealtime();
@@ -198,6 +228,12 @@ sap.ui.define(["sap/base/Log", "../../model/formatter", "../../util/errors"], fu
       window.clearTimeout(this.receiptTimer);
       this.unsubscribePresence?.();
       document.removeEventListener("visibilitychange", this.onVisibilityChange);
+      this.controller.byId("messageScroll").removeEventDelegate(this.scrollDelegate);
+      this.getScrollDom()?.removeEventListener("scroll", this.onNativeScroll);
+      window.clearTimeout(this.settleTimer);
+      window.clearTimeout(this.endScrollTimer);
+      window.clearTimeout(this.flashTimer);
+      window.cancelAnimationFrame(this.scrollFrame ?? 0);
     }
     open(conversationId) {
       if (conversationId === this.conversationId) {
@@ -222,8 +258,13 @@ sap.ui.define(["sap/base/Log", "../../model/formatter", "../../util/errors"], fu
           $$updateGroupId: CONVERSATION_GROUP
         }
       });
+      this.clearReveal();
+      window.clearTimeout(this.settleTimer);
+      window.clearTimeout(this.endScrollTimer);
+      this.controller.getUiModel().setProperty("/showScrollEnd", false);
       this.refreshHeader();
       void this.loadUnread(conversationId);
+      this.consumeJumpTarget(conversationId);
     }
 
     /** Membro da conversa aberta (lista carregada no cabeçalho): decide se uma mudança de pessoa afeta os balões. */
@@ -302,14 +343,142 @@ sap.ui.define(["sap/base/Log", "../../model/formatter", "../../util/errors"], fu
       const items = this.getList().getItems();
       const isGrowing = event.getParameter("reason") === "Growing";
       items.forEach((item, index) => this.decorate(item, items[index + 1], !this.isFirstRender && !isGrowing));
+      this.revealPending();
       if (items.length) {
         this.isFirstRender = false;
       }
-      if (this.scrollPending && !isGrowing) {
+      if (this.scrollPending && !isGrowing && !this.revealId) {
         this.scrollPending = false;
-        window.setTimeout(() => this.scrollToEnd(), 0);
+        window.clearTimeout(this.endScrollTimer);
+        this.endScrollTimer = window.setTimeout(() => this.scrollToEnd(), 0);
       }
     };
+
+    /**
+     * Pula até a mensagem: se já está renderizada, revela; senão pede a posição ao servidor, pré-carrega até ela
+     * e a revelação acontece quando a lista renderizar (a lista carrega mais se faltar).
+     */
+    async jumpTo(messageId) {
+      if (this.findItem(messageId)) {
+        this.reveal(messageId);
+        return;
+      }
+      const conversationId = this.conversationId;
+      try {
+        const offset = await this.controller.getChatService().messageOffset(messageId);
+        if (conversationId !== this.conversationId) {
+          return;
+        }
+        if (offset > JUMP_LIMIT) {
+          this.controller.showToast("jumpTooFar");
+          return;
+        }
+        this.revealId = messageId;
+        this.revealCount = offset + JUMP_MARGIN;
+        this.revealAskedAt = -1;
+        await this.getBinding()?.requestContexts(0, this.revealCount);
+        if (conversationId === this.conversationId) {
+          this.revealPending();
+        }
+      } catch (error) {
+        await this.controller.handleError(error, "messagesError");
+      }
+    }
+    onScrollToEnd = () => {
+      this.scrollToEnd();
+      this.controller.getUiModel().setProperty("/showScrollEnd", false);
+    };
+
+    /** Rola e destaca a mensagem se ela está na lista renderizada; devolve false se não está. */
+    scrollToMessage(messageId) {
+      const item = messageId ? this.findItem(messageId) : undefined;
+      if (!item) {
+        return false;
+      }
+      item.getDomRef()?.scrollIntoView({
+        behavior: this.scrollBehavior(),
+        block: "center"
+      });
+      this.flash(item);
+      return true;
+    }
+
+    /** Cancela o scroll para o fim agendado e espera o próximo quadro, em que a lista já renderizou o alvo. */
+    reveal(messageId) {
+      this.clearReveal();
+      this.scrollPending = false;
+      window.clearTimeout(this.endScrollTimer);
+      window.requestAnimationFrame(() => this.revealRendered(messageId));
+    }
+    revealRendered(messageId) {
+      if (!this.scrollToMessage(messageId)) {
+        return;
+      }
+      this.controller.getUiModel().setProperty("/showScrollEnd", true);
+      window.clearTimeout(this.settleTimer);
+      this.settleTimer = window.setTimeout(() => this.updateScrollEndButton(), SCROLL_SETTLE_MS);
+    }
+    consumeJumpTarget(conversationId) {
+      const ui = this.controller.getUiModel();
+      const target = ui.getProperty("/jumpTarget");
+      ui.setProperty("/jumpTarget", null);
+      if (target?.conversationId === conversationId) {
+        void this.jumpTo(target.messageId);
+      }
+    }
+
+    /**
+     * Chamado a cada renderização enquanto há um alvo: revela quando ele aparece; senão pede à lista
+     * o restante (uma vez por tamanho carregado, porque requestItems soma) e desiste se já chegou ao limite.
+     */
+    revealPending() {
+      if (!this.revealId) {
+        return;
+      }
+      if (this.findItem(this.revealId)) {
+        this.reveal(this.revealId);
+        return;
+      }
+      const loaded = this.getList().getItems().length;
+      if (loaded >= this.revealCount) {
+        this.clearReveal();
+        return;
+      }
+      if (loaded !== this.revealAskedAt) {
+        this.revealAskedAt = loaded;
+        this.getList().requestItems(this.revealCount - loaded);
+      }
+    }
+    clearReveal() {
+      this.revealId = "";
+      this.revealCount = 0;
+      this.revealAskedAt = -1;
+    }
+    flash(item) {
+      window.clearTimeout(this.flashTimer);
+      this.flashedItem?.removeStyleClass(FLASH_CLASS);
+      item.addStyleClass(FLASH_CLASS);
+      this.flashedItem = item;
+      this.flashTimer = window.setTimeout(() => item.removeStyleClass(FLASH_CLASS), FLASH_MS);
+    }
+    scrollBehavior() {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    }
+    updateScrollEndButton() {
+      const ui = this.controller.getUiModel();
+      const far = !this.isNearBottom();
+      if (ui.getProperty("/showScrollEnd") !== far) {
+        ui.setProperty("/showScrollEnd", far);
+      }
+    }
+    attachScroll() {
+      this.getScrollDom()?.addEventListener("scroll", this.onNativeScroll, {
+        passive: true
+      });
+    }
+    getScrollDom() {
+      return this.controller.byId("messageScroll").getDomRef();
+    }
     leaveConversation() {
       this.close();
       this.controller.showToast("removedFromConversation");

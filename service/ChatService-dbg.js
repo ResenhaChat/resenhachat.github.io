@@ -250,6 +250,14 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (
         binding.destroy();
       }
     }
+
+    /** Quantas mensagens da conversa são mais novas que esta (a posição dela na lista, de cima para baixo, começando em 0). */
+    async messageOffset(Message_ID) {
+      const result = await this.invokeWithResult("MessageOffset", {
+        Message_ID
+      });
+      return result.value ?? 0;
+    }
     async invoke(action, parameters) {
       const operation = this.model.bindContext(`/${action}(...)`);
       Object.entries(parameters).forEach(([name, value]) => operation.setParameter(name, value));

@@ -303,6 +303,13 @@ export default class ChatService {
         }
     }
 
+    /** Quantas mensagens da conversa são mais novas que esta (a posição dela na lista, de cima para baixo, começando em 0). */
+    public async messageOffset(Message_ID: string): Promise<number> {
+        const result = await this.invokeWithResult<{ value?: number }>("MessageOffset", { Message_ID });
+
+        return result.value ?? 0;
+    }
+
     private async invoke(action: string, parameters: Record<string, unknown>): Promise<void> {
         const operation = this.model.bindContext(`/${action}(...)`);
 

@@ -1,6 +1,8 @@
 import type TextArea from "sap/m/TextArea";
 import type Chat from "../Chat.controller";
 
+type KeyEvent = JQuery.Event & { originalEvent?: Event };
+
 /** Campo de mensagem: Enter envia (ou salva a edição), Shift+Enter quebra linha, Esc cancela resposta/edição, "digitando…" e rascunho por conversa. */
 export default class ComposerSection {
 
@@ -13,13 +15,35 @@ export default class ComposerSection {
             // Tecla do teclado virtual vira "Enviar" (celular); Shift+Enter não dispara sapenter e quebra a linha.
             onAfterRendering: () => this.getInput().getFocusDomRef()?.setAttribute("enterkeyhint", "send"),
             onsapenter: (event: JQuery.Event & { originalEvent?: Event }) => {
-                if (!this.isComposing(event)) {
-                    event.preventDefault();
+                if (this.isComposing(event)) {
+                    return;
+                }
+
+                event.preventDefault();
+
+                if (!this.controller.mention.pickActive()) {
                     void this.onSend();
                 }
             },
-            onsapescape: () => this.controller.messageActions.cancelCurrent()
+            onsapescape: (event: JQuery.Event) => {
+                if (this.controller.mention.dismiss()) {
+                    event.preventDefault();
+                    return;
+                }
+
+                this.controller.messageActions.cancelCurrent();
+            },
+            onsapup: (event: KeyEvent) => this.consumeKey(event, () => this.controller.mention.moveHighlight(-1)),
+            onsapdown: (event: KeyEvent) => this.consumeKey(event, () => this.controller.mention.moveHighlight(1)),
+            onsaptabnext: (event: KeyEvent) => this.consumeKey(event, () => this.controller.mention.pickActive())
         });
+    }
+
+    /** Teclas do autocompletar: nada acontece durante a composição de IME (acentos e CJK). */
+    private consumeKey(event: KeyEvent, handle: () => boolean): void {
+        if (!this.isComposing(event) && handle()) {
+            event.preventDefault();
+        }
     }
 
     /** Guarda o rascunho da conversa atual e carrega o da nova; resposta e edição não passam de uma conversa para outra. */
@@ -27,6 +51,7 @@ export default class ComposerSection {
         const ui = this.controller.getUiModel();
 
         this.controller.messageActions.resetForConversation();
+        this.controller.mention.dismiss();
 
         if (this.currentConversationId) {
             ui.setProperty(`/drafts/${this.currentConversationId}`, ui.getProperty("/draft") as string);
@@ -42,6 +67,8 @@ export default class ComposerSection {
         if (draft.trim() && this.currentConversationId) {
             this.controller.getRealtime().sendTyping(this.currentConversationId);
         }
+
+        this.controller.mention.onDraftChange();
     };
 
     public onSend = async (): Promise<void> => {

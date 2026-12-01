@@ -129,6 +129,7 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator", "../../util
       window.clearTimeout(this.searchTimer);
       this.searchTimer = window.setTimeout(() => {
         this.searchTerm = query;
+        this.controller.globalSearch.onTermChange(query);
         this.applyFilter();
       }, SEARCH_DEBOUNCE_MS);
     };

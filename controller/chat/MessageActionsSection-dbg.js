@@ -10,8 +10,6 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
   const EDIT_FIELDS = ___MessagesSection["EDIT_FIELDS"];
   const LONG_PRESS_MS = 450;
   const MOVE_TOLERANCE_PX = 10;
-  const FLASH_MS = 1200;
-  const FLASH_CLASS = "rsMsgFlash";
   const EDIT_WINDOW_MS = 15 * 60 * 1000;
   const ITEM_SELECTOR = ".rsMsgItem";
   const BUBBLE_SELECTOR = ".rsBubble";
@@ -42,7 +40,6 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
       this.cancelPress();
       this.unbindGestures();
       this.getList().removeEventDelegate(this.delegate);
-      window.clearTimeout(this.flashTimer);
       this.menuItems?.destroy();
     }
 
@@ -446,33 +443,12 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
         this.controller.showToast("copyError");
       }
     }
+
+    /** Rola e destaca a mensagem citada; quando ela não está carregada, o aviso é o mesmo de antes. */
     scrollToMessage(messageId) {
-      const item = this.findItem(messageId);
-      if (!item) {
+      if (!this.controller.messages.scrollToMessage(messageId)) {
         this.controller.showToast("quoteNotLoaded");
-        return;
       }
-      item.getDomRef()?.scrollIntoView({
-        behavior: this.scrollBehavior(),
-        block: "center"
-      });
-      this.flash(item);
-    }
-    findItem(messageId) {
-      if (!messageId) {
-        return undefined;
-      }
-      return this.getList().getItems().find(item => item.getBindingContext()?.getProperty("ID") === messageId);
-    }
-    flash(item) {
-      window.clearTimeout(this.flashTimer);
-      this.flashedItem?.removeStyleClass(FLASH_CLASS);
-      item.addStyleClass(FLASH_CLASS);
-      this.flashedItem = item;
-      this.flashTimer = window.setTimeout(() => item.removeStyleClass(FLASH_CLASS), FLASH_MS);
-    }
-    scrollBehavior() {
-      return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     }
     quotedIdOf(quote) {
       return this.itemOf(quote)?.getBindingContext()?.getProperty("ReplyTo/ID");

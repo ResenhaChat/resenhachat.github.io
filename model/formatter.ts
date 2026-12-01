@@ -1,5 +1,6 @@
 import DateFormat from "sap/ui/core/format/DateFormat";
 import { getRuntimeConfig } from "../auth/RuntimeConfig";
+import { MESSAGE_SEARCH_MIN_LENGTH } from "../util/messageSearch";
 import type { ChatActivity } from "../service/RealtimeEvents";
 import type { EditingState } from "../Component";
 
@@ -167,6 +168,42 @@ function escapeMessageHtml(value: string): string {
     return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
 }
 
+/** Pontos finais da frase ficam fora do destaque. */
+function mentionSpan(match: string, lead: string, username: string): string {
+    const name = username.replace(/\.+$/, "");
+
+    if (name.length < 3) {
+        return match;
+    }
+
+    return `${lead}<span class="rsMention">@${name}</span>${username.slice(name.length)}`;
+}
+
+/** Destaca @usuario e @todos no texto já escapado, sem mexer nos links. */
+function markMentions(escapedText: string): string {
+    return escapedText
+        .split(LINK_PATTERN)
+        .map((part, index) => (index % 2 ? part : part.replace(MENTION_PATTERN, mentionSpan)))
+        .join("");
+}
+
+function highlightSnippet(source: string, term: string): string {
+    const index = term ? source.toLowerCase().indexOf(term.toLowerCase()) : -1;
+
+    if (index < 0 || source.slice(index, index + term.length).toLowerCase() !== term.toLowerCase()) {
+        return escapeMessageHtml(source.slice(0, SNIPPET_MAX));
+    }
+
+    const end = index + term.length;
+    const start = Math.max(0, index - SNIPPET_RADIUS);
+    const stop = Math.min(source.length, end + SNIPPET_RADIUS);
+    const before = escapeMessageHtml(source.slice(start, index));
+    const hit = escapeMessageHtml(source.slice(index, end));
+    const after = escapeMessageHtml(source.slice(end, stop));
+
+    return `${start > 0 ? "…" : ""}${before}<span class="rsSearchHit">${hit}</span>${after}${stop < source.length ? "…" : ""}`;
+}
+
 function pad(value: number): string {
     return String(value).padStart(2, "0");
 }
@@ -174,6 +211,13 @@ function pad(value: number): string {
 const timeFormat = DateFormat.getTimeInstance({ pattern: "HH:mm" });
 const dateFormat = DateFormat.getDateInstance({ style: "medium" });
 const shortDateFormat = DateFormat.getDateInstance({ style: "short" });
+const dateTimeFormat = DateFormat.getDateTimeInstance({ style: "short" });
+/** Mesmo padrão do servidor: @ sem colar em outra palavra, username de 3 a 30 caracteres, sem letra ou número logo depois. */
+const MENTION_PATTERN = /(^|[^\p{L}\p{N}_@])@([A-Za-z0-9_.]{3,30})(?![A-Za-z0-9_])/gu;
+/** Com um grupo de captura, o split devolve os links nas posições ímpares: menção não é aplicada dentro deles. */
+const LINK_PATTERN = /(https?:\/\/[^\s<]+)/;
+const SNIPPET_RADIUS = 40;
+const SNIPPET_MAX = 120;
 const dayMonthFormat = DateFormat.getDateInstance({ pattern: "dd/MM" });
 
 const formatter = {
@@ -394,7 +438,39 @@ const formatter = {
 
     /** Corpo da mensagem no FormattedText: HTML seguro, com URLs convertidas em links pelo controle. */
     messageHtml(text: string | null | undefined, deletedAt: DateLike): string {
-        return escapeMessageHtml(toDate(deletedAt) ? getText("messageDeleted") : text ?? "");
+        return toDate(deletedAt) ? escapeMessageHtml(getText("messageDeleted")) : markMentions(escapeMessageHtml(text ?? ""));
+    },
+
+    /** Trecho da busca com o termo destacado; o texto é escapado antes de receber a marcação. */
+    searchSnippetHtml(text: string | null | undefined, term: string | null | undefined): string {
+        return highlightSnippet((text ?? "").replace(/\s+/g, " ").trim(), term ?? "");
+    },
+
+    isSearchable(term: string | null | undefined): boolean {
+        return (term ?? "").length >= MESSAGE_SEARCH_MIN_LENGTH;
+    },
+
+    /** Dica "digite ao menos 2 caracteres": só quando já há algo digitado e ainda é pouco. */
+    isShortSearch(term: string | null | undefined): boolean {
+        const length = (term ?? "").length;
+
+        return length > 0 && length < MESSAGE_SEARCH_MIN_LENGTH;
+    },
+
+    /** Selo "@" da conversa: há mensagens em que fui mencionado e ainda não li. */
+    hasMention(count: number | null | undefined): boolean {
+        return (count ?? 0) > 0;
+    },
+
+    /** @todos: só dono ou admin, e não no Direct. */
+    canMentionAll(kind: string | null | undefined, role: string | null | undefined): boolean {
+        return !formatter.isDirect(kind) && formatter.isManager(role);
+    },
+
+    dateTime(value: DateLike): string {
+        const date = toDate(value);
+
+        return date ? dateTimeFormat.format(date) : "";
     },
 
     /** Prévia da última mensagem (texto de até 200 caracteres): uma linha só. */

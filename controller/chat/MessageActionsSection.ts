@@ -18,8 +18,6 @@ import { EDIT_FIELDS } from "./MessagesSection";
 
 const LONG_PRESS_MS = 450;
 const MOVE_TOLERANCE_PX = 10;
-const FLASH_MS = 1200;
-const FLASH_CLASS = "rsMsgFlash";
 const EDIT_WINDOW_MS = 15 * 60 * 1000;
 const ITEM_SELECTOR = ".rsMsgItem";
 const BUBBLE_SELECTOR = ".rsBubble";
@@ -53,10 +51,6 @@ export default class MessageActionsSection {
     /** Toque longo já abriu o menu: o contextmenu e o clique que o navegador disparam em seguida não repetem a ação. */
     private longPressFired = false;
 
-    private flashTimer?: number;
-
-    private flashedItem?: CustomListItem;
-
     /** Controle que ancorou o último menu: a barra de reações abre no mesmo lugar. */
     private menuAnchor?: Control;
 
@@ -70,7 +64,6 @@ export default class MessageActionsSection {
         this.cancelPress();
         this.unbindGestures();
         this.getList().removeEventDelegate(this.delegate);
-        window.clearTimeout(this.flashTimer);
         this.menuItems?.destroy();
     }
 
@@ -554,36 +547,11 @@ export default class MessageActionsSection {
         }
     }
 
+    /** Rola e destaca a mensagem citada; quando ela não está carregada, o aviso é o mesmo de antes. */
     private scrollToMessage(messageId: string | undefined): void {
-        const item = this.findItem(messageId);
-
-        if (!item) {
+        if (!this.controller.messages.scrollToMessage(messageId)) {
             this.controller.showToast("quoteNotLoaded");
-            return;
         }
-
-        item.getDomRef()?.scrollIntoView({ behavior: this.scrollBehavior(), block: "center" });
-        this.flash(item);
-    }
-
-    private findItem(messageId: string | undefined): CustomListItem | undefined {
-        if (!messageId) {
-            return undefined;
-        }
-
-        return (this.getList().getItems() as CustomListItem[]).find((item) => item.getBindingContext()?.getProperty("ID") === messageId);
-    }
-
-    private flash(item: CustomListItem): void {
-        window.clearTimeout(this.flashTimer);
-        this.flashedItem?.removeStyleClass(FLASH_CLASS);
-        item.addStyleClass(FLASH_CLASS);
-        this.flashedItem = item;
-        this.flashTimer = window.setTimeout(() => item.removeStyleClass(FLASH_CLASS), FLASH_MS);
-    }
-
-    private scrollBehavior(): ScrollBehavior {
-        return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
     }
 
     private quotedIdOf(quote: Element): string | undefined {

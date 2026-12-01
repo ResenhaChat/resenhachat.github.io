@@ -19,6 +19,7 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/model/json/JSONModel", "sap/ui
   const listenOpenConversation = ___util_push["listenOpenConversation"];
   const registerServiceWorker = ___util_push["registerServiceWorker"];
   const rememberPendingInvite = ___util_invite["rememberPendingInvite"];
+  /** Alvo de um pulo pedido antes da conversa abrir (busca global). */
   const LOGIN_HASH = "/login";
   const CONVERSATION_HASH = /^#\/c\/[^/?]+/;
 
@@ -140,6 +141,16 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/model/json/JSONModel", "sap/ui
           seconds: 0,
           viewOnce: false
         },
+        search: {
+          open: false,
+          term: ""
+        },
+        globalSearch: {
+          term: ""
+        },
+        mentionAllVisible: false,
+        showScrollEnd: false,
+        jumpTarget: null,
         login: {
           mode: "login",
           login: "",

@@ -12,19 +12,39 @@ sap.ui.define([], function () {
         // Tecla do teclado virtual vira "Enviar" (celular); Shift+Enter não dispara sapenter e quebra a linha.
         onAfterRendering: () => this.getInput().getFocusDomRef()?.setAttribute("enterkeyhint", "send"),
         onsapenter: event => {
-          if (!this.isComposing(event)) {
-            event.preventDefault();
+          if (this.isComposing(event)) {
+            return;
+          }
+          event.preventDefault();
+          if (!this.controller.mention.pickActive()) {
             void this.onSend();
           }
         },
-        onsapescape: () => this.controller.messageActions.cancelCurrent()
+        onsapescape: event => {
+          if (this.controller.mention.dismiss()) {
+            event.preventDefault();
+            return;
+          }
+          this.controller.messageActions.cancelCurrent();
+        },
+        onsapup: event => this.consumeKey(event, () => this.controller.mention.moveHighlight(-1)),
+        onsapdown: event => this.consumeKey(event, () => this.controller.mention.moveHighlight(1)),
+        onsaptabnext: event => this.consumeKey(event, () => this.controller.mention.pickActive())
       });
+    }
+
+    /** Teclas do autocompletar: nada acontece durante a composição de IME (acentos e CJK). */
+    consumeKey(event, handle) {
+      if (!this.isComposing(event) && handle()) {
+        event.preventDefault();
+      }
     }
 
     /** Guarda o rascunho da conversa atual e carrega o da nova; resposta e edição não passam de uma conversa para outra. */
     switchTo(conversationId) {
       const ui = this.controller.getUiModel();
       this.controller.messageActions.resetForConversation();
+      this.controller.mention.dismiss();
       if (this.currentConversationId) {
         ui.setProperty(`/drafts/${this.currentConversationId}`, ui.getProperty("/draft"));
       }
@@ -36,6 +56,7 @@ sap.ui.define([], function () {
       if (draft.trim() && this.currentConversationId) {
         this.controller.getRealtime().sendTyping(this.currentConversationId);
       }
+      this.controller.mention.onDraftChange();
     };
     onSend = async () => {
       if (this.controller.getUiModel().getProperty("/editing")) {

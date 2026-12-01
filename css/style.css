@@ -3570,3 +3570,127 @@ body {
     flex-direction: column;
     gap: 0.25rem;
 }
+
+/* Fase 4 — menções e busca. Cores só por tokens --rs-* (claro e escuro). */
+.rsMention {
+    color: var(--rs-brand);
+    font-weight: 600;
+}
+
+.rsMsgItem[data-rs-mine="true"] .rsMention {
+    color: var(--rs-on-brand);
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.rsMsgItem[data-rs-mention="true"] .rsBubble {
+    box-shadow: inset 3px 0 0 var(--rs-brand);
+}
+
+.rsMsgItem[data-rs-mine="true"][data-rs-mention="true"] .rsBubble {
+    box-shadow: inset 3px 0 0 var(--rs-on-brand);
+}
+
+.rsMentionBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    margin-inline-start: 6px;
+    border-radius: 10px;
+    background: var(--rs-brand);
+    color: var(--rs-on-brand);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.rsMentionPopover .sapMLIB.rsMentionActive {
+    background: var(--rs-surface-2);
+}
+
+.rsMentionRow {
+    gap: 0.625rem;
+    padding: 0.25rem 0;
+}
+
+.rsMentionText {
+    min-width: 0;
+}
+
+.rsMentionName {
+    color: var(--rs-text);
+    font-weight: 600;
+}
+
+.rsMentionHint {
+    color: var(--rs-text-2);
+    font-size: 0.8125rem;
+}
+
+.rsMentionAllIcon {
+    color: var(--rs-brand);
+    font-size: 1.25rem;
+}
+
+.rsSearchBar {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--rs-border);
+    background: var(--rs-surface);
+}
+
+.rsSearchRow {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+}
+
+.rsSearchResults {
+    max-height: 45vh;
+    overflow-y: auto;
+}
+
+.rsGlobalSearch {
+    padding: 0.5rem 0.75rem 0.75rem;
+}
+
+.rsSearchSender,
+.rsSearchTitle {
+    color: var(--rs-text);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.rsSearchDate {
+    color: var(--rs-text-2);
+    font-size: 0.75rem;
+    white-space: nowrap;
+}
+
+.rsSearchSnippet {
+    color: var(--rs-text-2);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.rsSearchHit {
+    padding: 0 2px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--rs-brand) 28%, transparent);
+    color: var(--rs-text);
+}
+
+.rsScrollEndWrap {
+    position: relative;
+    height: 0;
+}
+
+.rsScrollEndBtn {
+    position: absolute;
+    inset-inline-end: 1rem;
+    bottom: 0.5rem;
+    z-index: 3;
+    box-shadow: var(--rs-shadow);
+}
