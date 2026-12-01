@@ -58,6 +58,13 @@ export interface MessageReactedPayload {
     MessageId: string;
 }
 
+/** Mensagem fixada ou desafixada: a faixa de fixadas e a linha da mensagem releem PinnedAt e CanPin. */
+export interface MessagePinnedPayload {
+    ConversationId: string;
+    MessageId: string;
+    Pinned: boolean;
+}
+
 /** Destinatários receberam mensagens até LastDeliveredAt: chega só aos remetentes cujos tiques mudam (UserIds = quem recebeu). */
 export interface ConversationDeliveredPayload {
     ConversationId: string;
@@ -91,6 +98,7 @@ export interface ServerEventMap {
     "message.updated": MessageUpdatedPayload;
     "message.deleted": MessageDeletedPayload;
     "message.reacted": MessageReactedPayload;
+    "message.pinned": MessagePinnedPayload;
     "conversation.read": ConversationReadPayload;
     "conversation.delivered": ConversationDeliveredPayload;
     "conversation.created": ConversationChangedPayload;
@@ -132,6 +140,7 @@ export const SERVER_EVENT_TYPES: ReadonlyArray<keyof ServerEventMap> = [
     "message.updated",
     "message.deleted",
     "message.reacted",
+    "message.pinned",
     "conversation.read",
     "conversation.delivered",
     "conversation.created",

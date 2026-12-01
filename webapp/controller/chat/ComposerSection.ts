@@ -52,6 +52,7 @@ export default class ComposerSection {
 
         this.controller.messageActions.resetForConversation();
         this.controller.mention.dismiss();
+        this.controller.linkPreview.reset();
 
         if (this.currentConversationId) {
             ui.setProperty(`/drafts/${this.currentConversationId}`, ui.getProperty("/draft") as string);
@@ -59,6 +60,7 @@ export default class ComposerSection {
 
         this.currentConversationId = conversationId;
         ui.setProperty("/draft", (ui.getProperty(`/drafts/${conversationId}`) as string | undefined) ?? "");
+        this.controller.linkPreview.onDraftChange(conversationId);
     }
 
     public onLiveChange = (): void => {
@@ -69,6 +71,7 @@ export default class ComposerSection {
         }
 
         this.controller.mention.onDraftChange();
+        this.controller.linkPreview.onDraftChange(this.currentConversationId);
     };
 
     public onSend = async (): Promise<void> => {
@@ -105,9 +108,11 @@ export default class ComposerSection {
         ui.setProperty("/sending", true);
 
         try {
-            await this.controller.getChatService().sendMessage(conversationId, text, replyToId);
+            await this.controller.getChatService().sendMessage(conversationId, text, replyToId, undefined, undefined, this.controller.linkPreview.sendOption(conversationId, text));
 
             ui.setProperty("/draft", "");
+            this.controller.linkPreview.forgetDismissal(conversationId);
+            this.controller.linkPreview.reset();
             this.controller.messageActions.forgetSentReply(replyToId);
             this.controller.messages.refreshMessages();
             this.controller.conversations.refresh();

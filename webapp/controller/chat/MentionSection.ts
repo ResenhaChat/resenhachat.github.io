@@ -232,7 +232,7 @@ export default class MentionSection {
     private entries(): ListItemBase[] {
         const all = this.controller.getUiModel().getProperty("/mentionAllVisible") === true ? [this.getAllItem()] : [];
 
-        return [...all, ...this.getMemberList().getItems()];
+        return [...all, ...(this.getMemberList()?.getItems() ?? [])];
     }
 
     private paintHighlight(): void {
@@ -323,12 +323,13 @@ export default class MentionSection {
         return this.controller.getFragmentControl<ListItemBase>("mentionAllItem");
     }
 
-    private getMemberList(): List {
-        return this.controller.getFragmentControl<List>("mentionList");
+    /** O fragmento do autocompletar só existe depois da primeira abertura. */
+    private getMemberList(): List | undefined {
+        return this.controller.getFragmentControl<List>("mentionList") as List | undefined;
     }
 
     private getMemberBinding(): ODataListBinding | undefined {
-        return this.getMemberList().getBinding("items") as ODataListBinding | undefined;
+        return this.getMemberList()?.getBinding("items") as ODataListBinding | undefined;
     }
 
 }

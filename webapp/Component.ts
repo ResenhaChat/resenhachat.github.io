@@ -32,6 +32,18 @@ export interface EditingState {
     draftBeforeEdit: string;
 }
 
+/** Cartão de prévia do composer: estado de UI da URL do rascunho (a prévia vem da função PreviewLink). */
+export interface LinkPreviewCardState {
+    visible: boolean;
+    loading: boolean;
+    url: string;
+    id: string;
+    title: string;
+    description: string;
+    site: string;
+    hasImage: boolean;
+}
+
 /** Alvo de um pulo pedido antes da conversa abrir (busca global). */
 export interface JumpTarget {
     conversationId: string;
@@ -69,6 +81,11 @@ export interface UiState {
     mentionAllVisible: boolean;
     showScrollEnd: boolean;
     jumpTarget: JumpTarget | null;
+    /** Faixa de fixadas: posição da mostrada e total (a faixa some com total 0). */
+    pinned: { index: number; total: number; label: string };
+    linkPreview: LinkPreviewCardState;
+    /** URL cuja prévia foi recusada, por conversa ("" = nenhuma). */
+    linkPreviewDismissed: Record<string, string>;
     login: {
         mode: "login" | "register";
         login: string;
@@ -229,6 +246,9 @@ export default class Component extends UIComponent {
             mentionAllVisible: false,
             showScrollEnd: false,
             jumpTarget: null,
+            pinned: { index: 0, total: 0, label: "" },
+            linkPreview: { visible: false, loading: false, url: "", id: "", title: "", description: "", site: "", hasImage: false },
+            linkPreviewDismissed: {},
             login: { mode: "login", login: "", password: "", email: "", username: "", displayName: "", error: "" }
         };
 
