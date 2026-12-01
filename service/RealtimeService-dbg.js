@@ -5,7 +5,7 @@ sap.ui.define(["./RealtimeEvents"], function (___RealtimeEvents) {
   /** Devolve a URL completa do WebSocket (com token) ou null se não houver sessão. forceRefresh renova o token antes. */
   const PING_INTERVAL_MS = 25_000;
   const MISSED_PONG_LIMIT = 2;
-  const TYPING_THROTTLE_MS = 3_000;
+  const ACTIVITY_THROTTLE_MS = 3_000;
   const BACKOFF_BASE_MS = 1_000;
   const BACKOFF_MAX_MS = 30_000;
   const CLOSES_BEFORE_FORCED_AUTH = 2;
@@ -23,7 +23,7 @@ sap.ui.define(["./RealtimeEvents"], function (___RealtimeEvents) {
     forceAuth = false;
     lastPongAt = 0;
     handlers = new Map();
-    typingSentAt = new Map();
+    activitySentAt = new Map();
     reconnectNow = () => {
       if (this.running && !this.isOpenOrConnecting()) {
         window.clearTimeout(this.reconnectTimer);
@@ -56,6 +56,7 @@ sap.ui.define(["./RealtimeEvents"], function (___RealtimeEvents) {
       this.socket?.close();
       this.socket = undefined;
       this.replaced = undefined;
+      this.activitySentAt.clear();
     }
 
     /** Token novo: abre um socket com ele; o atual só é fechado quando o novo abrir. */
@@ -74,16 +75,21 @@ sap.ui.define(["./RealtimeEvents"], function (___RealtimeEvents) {
     off(type, handler) {
       this.handlers.get(type)?.delete(handler);
     }
-
-    /** No máximo 1 aviso a cada 3 s por conversa. */
     sendTyping(ConversationId) {
+      this.sendActivity(ConversationId, "typing");
+    }
+
+    /** No máximo 1 aviso a cada 3 s por conversa e atividade; sem conversa aberta não envia nada. */
+    sendActivity(ConversationId, Activity) {
+      const key = `${ConversationId}:${Activity}`;
       const now = Date.now();
-      if (now - (this.typingSentAt.get(ConversationId) ?? 0) < TYPING_THROTTLE_MS) {
+      if (!ConversationId || now - (this.activitySentAt.get(key) ?? 0) < ACTIVITY_THROTTLE_MS) {
         return;
       }
-      this.typingSentAt.set(ConversationId, now);
+      this.activitySentAt.set(key, now);
       this.send("typing", {
-        ConversationId
+        ConversationId,
+        Activity
       });
     }
     isOpenOrConnecting() {

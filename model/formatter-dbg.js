@@ -16,6 +16,12 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
   };
   const FILE_ICON_RULES = [[/^video\//, "sap-icon://video"], [/^image\//, "sap-icon://attachment-photo"], [/pdf/, "sap-icon://pdf-attachment"], [/zip|rar|7z|tar|gzip/, "sap-icon://attachment-zip-file"], [/sheet|excel|csv/, "sap-icon://excel-attachment"], [/presentation|powerpoint/, "sap-icon://ppt-attachment"], [/word|opendocument\.text/, "sap-icon://doc-attachment"], [/^text\//, "sap-icon://document-text"]];
   const DEFAULT_FILE_ICON = "sap-icon://document";
+  /** Quando há mais de uma atividade na conversa, gravar e enviar mídia aparecem antes de digitar. */
+  const ACTIVITY_PRIORITY = ["recording", "uploading", "typing"];
+  const ACTIVITY_ICONS = {
+    recording: "sap-icon://microphone",
+    uploading: "sap-icon://upload"
+  };
   const VIEW_ONCE_ICONS = {
     Image: "sap-icon://attachment-photo",
     Video: "sap-icon://video",
@@ -115,6 +121,9 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
   function viewOnceKindKey(kind) {
     return VIEW_ONCE_KIND_KEYS[kind ?? ""] ?? VIEW_ONCE_KIND_KEYS.Image;
   }
+  function activitiesIn(conversationId, activities) {
+    return (conversationId ? activities?.[conversationId] : undefined) ?? {};
+  }
 
   /** Escapa o HTML do usuário e preserva ':' '/' '#' e quebras de linha para o detector de URLs e o CSS pre-wrap. */
   function escapeMessageHtml(value) {
@@ -190,11 +199,28 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     isMine(senderId, myId) {
       return String(!!senderId && senderId === myId);
     },
-    isTypingIn(conversationId, typing) {
-      return !!conversationId && !!typing?.[conversationId]?.length;
+    /** Atividade dominante de quem está na conversa (gravando > enviando > digitando), ou undefined se ninguém faz nada. */
+    dominantActivity(activities) {
+      const present = new Set(Object.values(activities ?? {}));
+      return ACTIVITY_PRIORITY.find(activity => present.has(activity));
     },
-    isNotTypingIn(conversationId, typing) {
-      return !formatter.isTypingIn(conversationId, typing);
+    hasActivityIn(conversationId, activities) {
+      return !!formatter.dominantActivity(activitiesIn(conversationId, activities));
+    },
+    hasNoActivityIn(conversationId, activities) {
+      return !formatter.hasActivityIn(conversationId, activities);
+    },
+    /** Linha curta da lista: "digitando", "gravando áudio" ou "enviando mídia" conforme a atividade dominante. */
+    activityShort(conversationId, activities) {
+      const activity = formatter.dominantActivity(activitiesIn(conversationId, activities));
+      return activity ? getText(`${activity}Short`) : "";
+    },
+    activityIcon(conversationId, activities) {
+      const activity = formatter.dominantActivity(activitiesIn(conversationId, activities));
+      return activity ? ACTIVITY_ICONS[activity] ?? "" : "";
+    },
+    hasActivityIcon(conversationId, activities) {
+      return !!formatter.activityIcon(conversationId, activities);
     },
     /** Botão principal do composer: com texto envia; sem texto grava áudio. */
     primaryIcon(draft) {

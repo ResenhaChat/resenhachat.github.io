@@ -71,6 +71,7 @@ sap.ui.define(["../../util/audioRecorder", "../../util/errors"], function (__Aud
         starting: false,
         live: true
       });
+      this.announce("recording");
       this.stopTicker();
       this.ticker = window.setInterval(this.tick, TICK_MS);
     };
@@ -92,6 +93,7 @@ sap.ui.define(["../../util/audioRecorder", "../../util/errors"], function (__Aud
         uploading: true,
         progress: 0
       });
+      this.announce("uploading");
       try {
         await this.upload(recording, abort.signal);
         this.close();
@@ -124,6 +126,7 @@ sap.ui.define(["../../util/audioRecorder", "../../util/errors"], function (__Aud
       this.setRecorder({
         seconds
       });
+      this.announce("recording");
       if (seconds >= MAX_RECORDING_SECONDS) {
         this.controller.showToast("audioTooLong");
         void this.collect();
@@ -160,9 +163,7 @@ sap.ui.define(["../../util/audioRecorder", "../../util/errors"], function (__Aud
         mimeType: recording.mimeType,
         size: recording.blob.size,
         durationSeconds: recording.durationSeconds
-      }, fraction => this.setRecorder({
-        progress: Math.round(fraction * 100)
-      }), signal);
+      }, fraction => this.reportUploadProgress(fraction), signal);
       await media.sendUploaded(conversationId, uploadId, {
         caption: "",
         viewOnce
@@ -175,6 +176,17 @@ sap.ui.define(["../../util/audioRecorder", "../../util/errors"], function (__Aud
         ...IDLE
       });
       this.controller.byId("composerInput")?.focus();
+    }
+
+    /** Avisa a conversa da gravação; o throttle do RealtimeService limita a frequência. */
+    announce(activity) {
+      this.controller.getRealtime().sendActivity(this.recordingConversationId, activity);
+    }
+    reportUploadProgress(fraction) {
+      this.setRecorder({
+        progress: Math.round(fraction * 100)
+      });
+      this.announce("uploading");
     }
     stopTicker() {
       window.clearInterval(this.ticker);

@@ -67,6 +67,7 @@ interface PreparedFile {
 const EMPTY_PREVIEW = { kind: "File", fileName: "", mimeType: "", size: 0, previewUrl: "", thumbUrl: "", videoHtml: "", caption: "", viewOnce: false, uploading: false, progress: 0 };
 const EMPTY_VIEWER = { kind: "File", fileName: "", imageUrl: "", videoHtml: "", downloadUrl: "", viewOnce: false };
 const PDF_MIME = "application/pdf";
+const UPLOADING_PULSE_MS = 3_000;
 
 /**
  * Anexos do composer: botão de anexo, colar imagem, arrastar e soltar sobre a área de mensagens, prévia com legenda
@@ -80,6 +81,8 @@ export default class MediaSection {
     private pending: PendingUpload | null = null;
 
     private uploadAbort?: AbortController;
+
+    private uploadingPulse?: number;
 
     private previewDialog?: Dialog;
 
@@ -110,6 +113,7 @@ export default class MediaSection {
     }
 
     public destroy(): void {
+        this.stopUploadingPulse();
         this.abortUpload();
         this.discardPending();
         this.removeDelegates();
@@ -142,6 +146,7 @@ export default class MediaSection {
 
         this.uploadAbort = abort;
         this.patchPreview({ uploading: true, progress: 0 });
+        this.startUploadingPulse(pending.conversationId);
 
         try {
             await this.upload(pending, this.outgoingMessage(pending), abort.signal);
@@ -158,6 +163,8 @@ export default class MediaSection {
                 await this.controller.handleError(error, "mediaSendError");
             }
         } finally {
+            this.stopUploadingPulse();
+
             if (this.uploadAbort === abort) {
                 this.uploadAbort = undefined;
             }
@@ -400,7 +407,7 @@ export default class MediaSection {
             ...pending.meta,
             conversationId: pending.conversationId,
             size: pending.body.size
-        }, (fraction) => this.patchPreview({ progress: Math.round(fraction * 100) }), signal);
+        }, (fraction) => this.reportUploadProgress(pending.conversationId, fraction), signal);
 
         if (pending.thumbnail) {
             await this.uploadThumbnail(media, uploadId, pending.thumbnail, signal);
@@ -418,6 +425,27 @@ export default class MediaSection {
                 throw error;
             }
         }
+    }
+
+    /** Avisa "enviando mídia" no início e a cada 3 s, para upload lento sem progresso não expirar no receptor. */
+    private startUploadingPulse(conversationId: string): void {
+        this.stopUploadingPulse();
+        this.announceUploading(conversationId);
+        this.uploadingPulse = window.setInterval(() => this.announceUploading(conversationId), UPLOADING_PULSE_MS);
+    }
+
+    private stopUploadingPulse(): void {
+        window.clearInterval(this.uploadingPulse);
+        this.uploadingPulse = undefined;
+    }
+
+    private reportUploadProgress(conversationId: string, fraction: number): void {
+        this.patchPreview({ progress: Math.round(fraction * 100) });
+        this.announceUploading(conversationId);
+    }
+
+    private announceUploading(conversationId: string): void {
+        this.controller.getRealtime().sendActivity(conversationId, "uploading");
     }
 
     private abortUpload(): void {

@@ -1,5 +1,5 @@
 import { isServerEventType } from "./RealtimeEvents";
-import type { ClientEventMap, Envelope, RealtimeEventMap, RealtimeEventType } from "./RealtimeEvents";
+import type { ChatActivity, ClientEventMap, Envelope, RealtimeEventMap, RealtimeEventType } from "./RealtimeEvents";
 
 export type RealtimeHandler<Type extends RealtimeEventType> = (payload: RealtimeEventMap[Type]) => void;
 
@@ -10,7 +10,7 @@ type AnyHandler = (payload: never) => void;
 
 const PING_INTERVAL_MS = 25_000;
 const MISSED_PONG_LIMIT = 2;
-const TYPING_THROTTLE_MS = 3_000;
+const ACTIVITY_THROTTLE_MS = 3_000;
 const BACKOFF_BASE_MS = 1_000;
 const BACKOFF_MAX_MS = 30_000;
 const CLOSES_BEFORE_FORCED_AUTH = 2;
@@ -44,7 +44,7 @@ export default class RealtimeService {
 
     private readonly handlers = new Map<RealtimeEventType, Set<AnyHandler>>();
 
-    private readonly typingSentAt = new Map<string, number>();
+    private readonly activitySentAt = new Map<string, number>();
 
     private readonly reconnectNow = (): void => {
         if (this.running && !this.isOpenOrConnecting()) {
@@ -81,6 +81,7 @@ export default class RealtimeService {
         this.socket?.close();
         this.socket = undefined;
         this.replaced = undefined;
+        this.activitySentAt.clear();
     }
 
     /** Token novo: abre um socket com ele; o atual só é fechado quando o novo abrir. */
@@ -104,16 +105,21 @@ export default class RealtimeService {
         this.handlers.get(type)?.delete(handler);
     }
 
-    /** No máximo 1 aviso a cada 3 s por conversa. */
     public sendTyping(ConversationId: string): void {
+        this.sendActivity(ConversationId, "typing");
+    }
+
+    /** No máximo 1 aviso a cada 3 s por conversa e atividade; sem conversa aberta não envia nada. */
+    public sendActivity(ConversationId: string, Activity: ChatActivity): void {
+        const key = `${ConversationId}:${Activity}`;
         const now = Date.now();
 
-        if (now - (this.typingSentAt.get(ConversationId) ?? 0) < TYPING_THROTTLE_MS) {
+        if (!ConversationId || now - (this.activitySentAt.get(key) ?? 0) < ACTIVITY_THROTTLE_MS) {
             return;
         }
 
-        this.typingSentAt.set(ConversationId, now);
-        this.send("typing", { ConversationId });
+        this.activitySentAt.set(key, now);
+        this.send("typing", { ConversationId, Activity });
     }
 
     private isOpenOrConnecting(): boolean {

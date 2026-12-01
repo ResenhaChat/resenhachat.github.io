@@ -7,6 +7,8 @@ sap.ui.define([], function () {
 
   /** Mensagem de visualização única aberta por alguém: só o remetente recebe. */
 
+  /** Atividade de quem escreve: digitando, gravando áudio ou enviando mídia. */
+
   /** Perfil ou foto de alguém mudou: quem mostra pessoas relê só o que exibe. */
 
   /** servidor -> cliente */

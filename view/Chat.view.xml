@@ -127,11 +127,14 @@
                                 </HBox>
                                 <HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center">
                                     <Text maxLines="1" class="rsConvPreview"
-                                        visible="{parts: [{path: 'Conversation_ID', targetType: 'any'}, {path: 'presence>/typing'}], formatter: '.formatter.isNotTypingIn'}"
+                                        visible="{parts: [{path: 'Conversation_ID', targetType: 'any'}, {path: 'presence>/activity'}], formatter: '.formatter.hasNoActivityIn'}"
                                         text="{path: 'Conversation/LastMessage', targetType: 'any', formatter: '.formatter.messagePreview'}" />
                                     <HBox class="rsTypingLine" renderType="Bare"
-                                        visible="{parts: [{path: 'Conversation_ID', targetType: 'any'}, {path: 'presence>/typing'}], formatter: '.formatter.isTypingIn'}">
-                                        <Text text="{i18n>typingShort}" />
+                                        visible="{parts: [{path: 'Conversation_ID', targetType: 'any'}, {path: 'presence>/activity'}], formatter: '.formatter.hasActivityIn'}">
+                                        <core:Icon class="rsActivityIcon" decorative="true"
+                                            src="{parts: [{path: 'Conversation_ID', targetType: 'any'}, {path: 'presence>/activity'}], formatter: '.formatter.activityIcon'}"
+                                            visible="{parts: [{path: 'Conversation_ID', targetType: 'any'}, {path: 'presence>/activity'}], formatter: '.formatter.hasActivityIcon'}" />
+                                        <Text text="{parts: [{path: 'Conversation_ID', targetType: 'any'}, {path: 'presence>/activity'}], formatter: '.formatter.activityShort'}" />
                                         <Text class="rsDot" />
                                         <Text class="rsDot" />
                                         <Text class="rsDot" />

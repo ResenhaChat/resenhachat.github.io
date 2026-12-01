@@ -45,7 +45,7 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
         return;
       }
       if (payload.SenderId) {
-        this.controller.getPresence().clearTyping(payload.ConversationId, payload.SenderId);
+        this.controller.getPresence().clearActivity(payload.ConversationId, payload.SenderId);
       }
       if (payload.ConversationId !== this.conversationId || payload.SenderId === this.controller.getMyId()) {
         return;
@@ -378,10 +378,12 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
         return;
       }
       const presence = this.controller.getPresence();
-      const typingIds = presence.getTypingUserIds(id);
+      const activities = presence.getActivities(id);
+      const dominant = formatter.dominantActivity(activities);
       const ui = this.controller.getUiModel();
-      if (typingIds.length) {
-        const label = await this.typingLabel(typingIds);
+      if (dominant) {
+        const userIds = Object.keys(activities).filter(userId => activities[userId] === dominant);
+        const label = await this.activityLabel(dominant, userIds);
         if (id === this.conversationId) {
           ui.setProperty("/typingLabel", label);
           ui.setProperty("/isTyping", true);
@@ -463,12 +465,15 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
         void this.updateSubtitle();
       }
     }
-    async typingLabel(userIds) {
+
+    /** Chaves por atividade no formato <atividade>One, <atividade>Two e <atividade>Many. */
+    async activityLabel(activity, userIds) {
       if (userIds.length > 2) {
-        return this.controller.getText("typingMany");
+        return this.controller.getText(`${activity}Many`);
       }
       const names = await Promise.all(userIds.map(userId => this.resolveName(userId)));
-      return this.controller.getText(names.length === 1 ? "typingOne" : "typingTwo", names);
+      const size = names.length === 1 ? "One" : "Two";
+      return this.controller.getText(`${activity}${size}`, names);
     }
     async resolveName(userId) {
       const cached = this.names.get(userId);

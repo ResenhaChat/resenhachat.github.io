@@ -1,10 +1,12 @@
 import DateFormat from "sap/ui/core/format/DateFormat";
 import { getRuntimeConfig } from "../auth/RuntimeConfig";
+import type { ChatActivity } from "../service/RealtimeEvents";
 
 type DateLike = string | Date | null | undefined;
 type TextProvider = (key: string, parameters?: unknown[]) => string;
 type AvatarSet = "People" | "Me" | "Conversations" | "PublicChannels";
 type AttachmentPart = "Thumbnail" | "Content";
+type ActivityMap = Record<string, Record<string, ChatActivity>> | undefined;
 
 const ACCENT_COUNT = 10;
 const GENERAL_KINDS = ["General", "Group", "Channel"];
@@ -26,6 +28,9 @@ const FILE_ICON_RULES: [RegExp, string][] = [
     [/^text\//, "sap-icon://document-text"]
 ];
 const DEFAULT_FILE_ICON = "sap-icon://document";
+/** Quando há mais de uma atividade na conversa, gravar e enviar mídia aparecem antes de digitar. */
+const ACTIVITY_PRIORITY: ChatActivity[] = ["recording", "uploading", "typing"];
+const ACTIVITY_ICONS: Partial<Record<ChatActivity, string>> = { recording: "sap-icon://microphone", uploading: "sap-icon://upload" };
 const VIEW_ONCE_ICONS: Record<string, string> = {
     Image: "sap-icon://attachment-photo",
     Video: "sap-icon://video",
@@ -145,6 +150,10 @@ function viewOnceKindKey(kind: string | null | undefined): string {
     return VIEW_ONCE_KIND_KEYS[kind ?? ""] ?? VIEW_ONCE_KIND_KEYS.Image;
 }
 
+function activitiesIn(conversationId: string | null | undefined, activities: ActivityMap): Record<string, ChatActivity> {
+    return (conversationId ? activities?.[conversationId] : undefined) ?? {};
+}
+
 /** Escapa o HTML do usuário e preserva ':' '/' '#' e quebras de linha para o detector de URLs e o CSS pre-wrap. */
 function escapeMessageHtml(value: string): string {
     return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
@@ -237,12 +246,36 @@ const formatter = {
         return String(!!senderId && senderId === myId);
     },
 
-    isTypingIn(conversationId: string | null | undefined, typing: Record<string, string[]> | undefined): boolean {
-        return !!conversationId && !!typing?.[conversationId]?.length;
+    /** Atividade dominante de quem está na conversa (gravando > enviando > digitando), ou undefined se ninguém faz nada. */
+    dominantActivity(activities: Record<string, ChatActivity> | undefined): ChatActivity | undefined {
+        const present = new Set(Object.values(activities ?? {}));
+
+        return ACTIVITY_PRIORITY.find((activity) => present.has(activity));
     },
 
-    isNotTypingIn(conversationId: string | null | undefined, typing: Record<string, string[]> | undefined): boolean {
-        return !formatter.isTypingIn(conversationId, typing);
+    hasActivityIn(conversationId: string | null | undefined, activities: ActivityMap): boolean {
+        return !!formatter.dominantActivity(activitiesIn(conversationId, activities));
+    },
+
+    hasNoActivityIn(conversationId: string | null | undefined, activities: ActivityMap): boolean {
+        return !formatter.hasActivityIn(conversationId, activities);
+    },
+
+    /** Linha curta da lista: "digitando", "gravando áudio" ou "enviando mídia" conforme a atividade dominante. */
+    activityShort(conversationId: string | null | undefined, activities: ActivityMap): string {
+        const activity = formatter.dominantActivity(activitiesIn(conversationId, activities));
+
+        return activity ? getText(`${activity}Short`) : "";
+    },
+
+    activityIcon(conversationId: string | null | undefined, activities: ActivityMap): string {
+        const activity = formatter.dominantActivity(activitiesIn(conversationId, activities));
+
+        return activity ? ACTIVITY_ICONS[activity] ?? "" : "";
+    },
+
+    hasActivityIcon(conversationId: string | null | undefined, activities: ActivityMap): boolean {
+        return !!formatter.activityIcon(conversationId, activities);
     },
 
     /** Botão principal do composer: com texto envia; sem texto grava áudio. */

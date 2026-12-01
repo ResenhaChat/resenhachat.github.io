@@ -212,7 +212,7 @@ sap.ui.define(["sap/ui/core/UIComponent", "sap/ui/model/json/JSONModel", "sap/ui
       const presence = this.getPresence();
       realtime.on("presence.snapshot", payload => presence.setSnapshot(payload.OnlineUserIds ?? []));
       realtime.on("presence.changed", payload => presence.setUserOnline(payload.UserId, payload.IsOnline, payload.LastSeenAt));
-      realtime.on("typing", payload => presence.markTyping(payload.ConversationId, payload.UserId));
+      realtime.on("typing", payload => presence.markActivity(payload.ConversationId, payload.UserId, payload.Activity ?? "typing"));
       this.realtime = realtime;
       realtime.start();
     },

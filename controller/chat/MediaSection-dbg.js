@@ -38,6 +38,7 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
     viewOnce: false
   };
   const PDF_MIME = "application/pdf";
+  const UPLOADING_PULSE_MS = 3_000;
 
   /**
    * Anexos do composer: botão de anexo, colar imagem, arrastar e soltar sobre a área de mensagens, prévia com legenda
@@ -68,6 +69,7 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
       this.getRoot().addEventDelegate(this.rootDelegate);
     }
     destroy() {
+      this.stopUploadingPulse();
       this.abortUpload();
       this.discardPending();
       this.removeDelegates();
@@ -98,6 +100,7 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
         uploading: true,
         progress: 0
       });
+      this.startUploadingPulse(pending.conversationId);
       try {
         await this.upload(pending, this.outgoingMessage(pending), abort.signal);
         if (this.pending === pending) {
@@ -113,6 +116,7 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
           await this.controller.handleError(error, "mediaSendError");
         }
       } finally {
+        this.stopUploadingPulse();
         if (this.uploadAbort === abort) {
           this.uploadAbort = undefined;
         }
@@ -347,9 +351,7 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
         ...pending.meta,
         conversationId: pending.conversationId,
         size: pending.body.size
-      }, fraction => this.patchPreview({
-        progress: Math.round(fraction * 100)
-      }), signal);
+      }, fraction => this.reportUploadProgress(pending.conversationId, fraction), signal);
       if (pending.thumbnail) {
         await this.uploadThumbnail(media, uploadId, pending.thumbnail, signal);
       }
@@ -365,6 +367,26 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
           throw error;
         }
       }
+    }
+
+    /** Avisa "enviando mídia" no início e a cada 3 s, para upload lento sem progresso não expirar no receptor. */
+    startUploadingPulse(conversationId) {
+      this.stopUploadingPulse();
+      this.announceUploading(conversationId);
+      this.uploadingPulse = window.setInterval(() => this.announceUploading(conversationId), UPLOADING_PULSE_MS);
+    }
+    stopUploadingPulse() {
+      window.clearInterval(this.uploadingPulse);
+      this.uploadingPulse = undefined;
+    }
+    reportUploadProgress(conversationId, fraction) {
+      this.patchPreview({
+        progress: Math.round(fraction * 100)
+      });
+      this.announceUploading(conversationId);
+    }
+    announceUploading(conversationId) {
+      this.controller.getRealtime().sendActivity(conversationId, "uploading");
     }
     abortUpload() {
       this.uploadAbort?.abort();

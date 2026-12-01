@@ -1,18 +1,18 @@
 sap.ui.define(["sap/ui/model/json/JSONModel"], function (JSONModel) {
   "use strict";
 
-  const TYPING_EXPIRY_MS = 5_000;
+  const ACTIVITY_EXPIRY_MS = 5_000;
 
-  /** Estado efêmero vindo do WebSocket: quem está online e quem está digitando em cada conversa. */
+  /** Estado efêmero vindo do WebSocket: quem está online e o que cada pessoa está fazendo em cada conversa. */
   class PresenceModel extends JSONModel {
     selfId = "";
-    typingTimers = new Map();
+    activityTimers = new Map();
     changeListeners = new Set();
     lastSeen = new Map();
     constructor() {
       super({
         online: {},
-        typing: {}
+        activity: {}
       });
       this.setDefaultBindingMode("OneWay");
     }
@@ -26,9 +26,11 @@ sap.ui.define(["sap/ui/model/json/JSONModel"], function (JSONModel) {
     isOnline(userId) {
       return !!this.getOnline()[userId];
     }
-    getTypingUserIds(conversationId) {
-      const typing = this.getProperty("/typing");
-      return typing?.[conversationId] ?? [];
+
+    /** Atividade de cada pessoa na conversa (userId -> typing | recording | uploading). */
+    getActivities(conversationId) {
+      const activity = this.getProperty("/activity");
+      return activity?.[conversationId] ?? {};
     }
     setSnapshot(onlineUserIds) {
       this.setProperty("/online", Object.fromEntries(onlineUserIds.map(id => [id, true])));
@@ -57,41 +59,51 @@ sap.ui.define(["sap/ui/model/json/JSONModel"], function (JSONModel) {
       this.setProperty("/online", online);
       this.emitChange();
     }
-    markTyping(conversationId, userId) {
+
+    /** Renova a expiração de 5 s e troca a atividade da pessoa; a própria pessoa nunca entra aqui. */
+    markActivity(conversationId, userId, activity) {
       if (userId === this.selfId) {
         return;
       }
       const key = `${conversationId}:${userId}`;
-      const current = this.getTypingUserIds(conversationId);
-      window.clearTimeout(this.typingTimers.get(key));
-      this.typingTimers.set(key, window.setTimeout(() => this.clearTyping(conversationId, userId), TYPING_EXPIRY_MS));
-      if (!current.includes(userId)) {
-        this.setTyping(conversationId, [...current, userId]);
+      const activities = this.getActivities(conversationId);
+      window.clearTimeout(this.activityTimers.get(key));
+      this.activityTimers.set(key, window.setTimeout(() => this.clearActivity(conversationId, userId), ACTIVITY_EXPIRY_MS));
+      if (activities[userId] !== activity) {
+        this.setActivities(conversationId, {
+          ...activities,
+          [userId]: activity
+        });
       }
     }
-    clearTyping(conversationId, userId) {
-      window.clearTimeout(this.typingTimers.get(`${conversationId}:${userId}`));
-      this.typingTimers.delete(`${conversationId}:${userId}`);
-      this.setTyping(conversationId, this.getTypingUserIds(conversationId).filter(id => id !== userId));
+    clearActivity(conversationId, userId) {
+      const key = `${conversationId}:${userId}`;
+      const activities = {
+        ...this.getActivities(conversationId)
+      };
+      window.clearTimeout(this.activityTimers.get(key));
+      this.activityTimers.delete(key);
+      delete activities[userId];
+      this.setActivities(conversationId, activities);
     }
     destroy() {
-      this.typingTimers.forEach(timer => window.clearTimeout(timer));
-      this.typingTimers.clear();
+      this.activityTimers.forEach(timer => window.clearTimeout(timer));
+      this.activityTimers.clear();
       super.destroy();
     }
     getOnline() {
       return this.getProperty("/online") ?? {};
     }
-    setTyping(conversationId, userIds) {
-      const typing = {
-        ...(this.getProperty("/typing") ?? {})
+    setActivities(conversationId, activities) {
+      const all = {
+        ...(this.getProperty("/activity") ?? {})
       };
-      if (userIds.length) {
-        typing[conversationId] = userIds;
+      if (Object.keys(activities).length) {
+        all[conversationId] = activities;
       } else {
-        delete typing[conversationId];
+        delete all[conversationId];
       }
-      this.setProperty("/typing", typing);
+      this.setProperty("/activity", all);
       this.emitChange();
     }
     emitChange() {
