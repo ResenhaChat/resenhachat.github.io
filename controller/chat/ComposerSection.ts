@@ -1,4 +1,3 @@
-import Device from "sap/ui/Device";
 import type TextArea from "sap/m/TextArea";
 import type Chat from "../Chat.controller";
 
@@ -11,8 +10,10 @@ export default class ComposerSection {
 
     public init(): void {
         this.getInput().addEventDelegate({
+            // Tecla do teclado virtual vira "Enviar" (celular); Shift+Enter não dispara sapenter e quebra a linha.
+            onAfterRendering: () => this.getInput().getFocusDomRef()?.setAttribute("enterkeyhint", "send"),
             onsapenter: (event: JQuery.Event & { originalEvent?: Event }) => {
-                if (!Device.system.phone && !this.isComposing(event)) {
+                if (!this.isComposing(event)) {
                     event.preventDefault();
                     void this.onSend();
                 }

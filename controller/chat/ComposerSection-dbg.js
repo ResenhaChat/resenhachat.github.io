@@ -1,4 +1,4 @@
-sap.ui.define(["sap/ui/Device"], function (Device) {
+sap.ui.define([], function () {
   "use strict";
 
   /** Campo de mensagem: Enter envia, Shift+Enter quebra linha, "digitando…" e rascunho por conversa. */
@@ -9,8 +9,10 @@ sap.ui.define(["sap/ui/Device"], function (Device) {
     }
     init() {
       this.getInput().addEventDelegate({
+        // Tecla do teclado virtual vira "Enviar" (celular); Shift+Enter não dispara sapenter e quebra a linha.
+        onAfterRendering: () => this.getInput().getFocusDomRef()?.setAttribute("enterkeyhint", "send"),
         onsapenter: event => {
-          if (!Device.system.phone && !this.isComposing(event)) {
+          if (!this.isComposing(event)) {
             event.preventDefault();
             void this.onSend();
           }
