@@ -54,6 +54,7 @@ export default class ConversationsSection {
         const realtime = this.controller.getRealtime();
 
         realtime.on("message.created", this.onRealtimeChange);
+        realtime.on("message.updated", this.onRealtimeChange);
         realtime.on("conversation.read", this.onConversationRead);
         realtime.on("conversation.created", this.onRealtimeChange);
         realtime.on("conversation.updated", this.onRealtimeChange);
@@ -68,6 +69,7 @@ export default class ConversationsSection {
         const realtime = this.controller.getRealtime();
 
         realtime.off("message.created", this.onRealtimeChange);
+        realtime.off("message.updated", this.onRealtimeChange);
         realtime.off("conversation.read", this.onConversationRead);
         realtime.off("conversation.created", this.onRealtimeChange);
         realtime.off("conversation.updated", this.onRealtimeChange);

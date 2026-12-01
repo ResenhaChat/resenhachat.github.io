@@ -40,6 +40,12 @@ export interface MessageViewedPayload {
     UserId: string;
 }
 
+/** Mensagem editada (texto ou legenda): todos os membros releem a bolha e as citações que a mostram. */
+export interface MessageUpdatedPayload {
+    ConversationId: string;
+    MessageId: string;
+}
+
 /** Atividade de quem escreve: digitando, gravando áudio ou enviando mídia. */
 export type ChatActivity = "typing" | "recording" | "uploading";
 
@@ -63,6 +69,7 @@ export interface ServerEventMap {
     "presence.changed": PresenceChangedPayload;
     "message.created": MessageCreatedPayload;
     "message.viewed": MessageViewedPayload;
+    "message.updated": MessageUpdatedPayload;
     "conversation.read": ConversationReadPayload;
     "conversation.created": ConversationChangedPayload;
     "conversation.updated": ConversationChangedPayload;
@@ -100,6 +107,7 @@ export const SERVER_EVENT_TYPES: ReadonlyArray<keyof ServerEventMap> = [
     "presence.changed",
     "message.created",
     "message.viewed",
+    "message.updated",
     "conversation.read",
     "conversation.created",
     "conversation.updated",

@@ -19,6 +19,19 @@ import { createNotificationsModel } from "./util/notifications";
 import { listenOpenConversation, registerServiceWorker } from "./util/push";
 import { rememberPendingInvite } from "./util/invite";
 
+export interface ReplyState {
+    id: string;
+    senderName: string;
+    snippet: string;
+}
+
+export interface EditingState {
+    id: string;
+    original: string;
+    allowEmpty: boolean;
+    draftBeforeEdit: string;
+}
+
 export interface UiState {
     mobileView: "list" | "chat";
     darkMode: boolean;
@@ -34,6 +47,8 @@ export interface UiState {
     showArchived: boolean;
     detailsDirty: boolean;
     dragging: boolean;
+    reply: ReplyState | null;
+    editing: EditingState | null;
     recorder: {
         active: boolean;
         starting: boolean;
@@ -195,6 +210,8 @@ export default class Component extends UIComponent {
             showArchived: false,
             detailsDirty: false,
             dragging: false,
+            reply: null,
+            editing: null,
             recorder: { active: false, starting: false, live: false, uploading: false, progress: 0, seconds: 0, viewOnce: false },
             login: { mode: "login", login: "", password: "", email: "", username: "", displayName: "", error: "" }
         };

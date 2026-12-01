@@ -2995,3 +2995,140 @@ body {
         width: 3rem;
     }
 }
+
+/* ---------- Fase 4 — responder e editar ---------- */
+/* Citação: fundo sutil e borda de acento; na bolha própria (gradiente) usa o texto claro do tema */
+.rsQuote {
+    box-sizing: border-box;
+    min-width: 0;
+    margin-bottom: 0.375rem;
+    padding: 0.375rem 0.625rem;
+    border-left: 3px solid var(--rs-brand);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--rs-text) 7%, transparent);
+    cursor: pointer;
+}
+
+.rsQuote:hover {
+    background: color-mix(in srgb, var(--rs-text) 11%, transparent);
+}
+
+.rsQuote:focus-visible {
+    outline: none;
+    box-shadow: var(--rs-focus-ring);
+}
+
+.sapMText.rsQuoteAuthor {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--rs-brand);
+}
+
+.sapMText.rsQuoteText {
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--rs-text-2);
+    overflow-wrap: anywhere;
+}
+
+.rsQuote[data-rs-accent="1"] .rsQuoteAuthor { color: var(--sapAccentColor1); }
+.rsQuote[data-rs-accent="2"] .rsQuoteAuthor { color: var(--sapAccentColor2); }
+.rsQuote[data-rs-accent="3"] .rsQuoteAuthor { color: var(--sapAccentColor3); }
+.rsQuote[data-rs-accent="4"] .rsQuoteAuthor { color: var(--sapAccentColor4); }
+.rsQuote[data-rs-accent="5"] .rsQuoteAuthor { color: var(--sapAccentColor5); }
+.rsQuote[data-rs-accent="6"] .rsQuoteAuthor { color: var(--sapAccentColor6); }
+.rsQuote[data-rs-accent="7"] .rsQuoteAuthor { color: var(--sapAccentColor7); }
+.rsQuote[data-rs-accent="8"] .rsQuoteAuthor { color: var(--sapAccentColor8); }
+.rsQuote[data-rs-accent="9"] .rsQuoteAuthor { color: var(--sapAccentColor9); }
+.rsQuote[data-rs-accent="10"] .rsQuoteAuthor { color: var(--sapAccentColor10); }
+
+.rsMsgItem[data-rs-mine="true"] .rsQuote {
+    border-left-color: var(--rs-on-brand);
+    background: color-mix(in srgb, var(--rs-on-brand) 16%, transparent);
+}
+
+.rsMsgItem[data-rs-mine="true"] .rsQuoteAuthor,
+.rsMsgItem[data-rs-mine="true"] .rsQuoteText {
+    color: var(--rs-on-brand);
+}
+
+/* Botão de ações da bolha: invisível até o hover ou o foco do teclado; no toque o gesto é o toque longo */
+.rsMsgMenuBtn.sapMBtn {
+    flex: none;
+    align-self: center;
+    width: 2rem;
+    min-width: 2rem;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+.rsMsgItem:hover .rsMsgMenuBtn.sapMBtn,
+.rsMsgItem:focus-within .rsMsgMenuBtn.sapMBtn,
+.rsMsgMenuBtn.sapMBtn:focus-visible {
+    opacity: 1;
+}
+
+/* Sem hover no toque o botão fica visível, como entrada acessível (o toque longo continua valendo) */
+@media (hover: none) {
+    .rsMsgMenuBtn.sapMBtn {
+        opacity: .6;
+    }
+}
+
+/* Toque longo abre o menu da bolha: sem o balão de seleção do sistema no celular */
+@media (pointer: coarse) {
+    .rsMsgItem .rsBubble {
+        -webkit-touch-callout: none;
+        user-select: none;
+    }
+}
+
+/* Barras de resposta e de edição: mesma largura e alinhamento do composer, logo acima dele */
+.rsComposerBar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    width: min(820px, calc(100% - 2rem));
+    margin: 0.5rem auto 0;
+    padding: 0.25rem 0.375rem 0.25rem 0.875rem;
+    box-sizing: border-box;
+    border-left: 3px solid var(--rs-brand);
+    border-radius: 14px;
+    background: var(--rs-surface);
+    box-shadow: var(--rs-shadow);
+}
+
+.rsComposerBarBody {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.sapMText.rsComposerBarTitle {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--rs-brand);
+}
+
+.sapMText.rsComposerBarText {
+    font-size: 0.8125rem;
+    color: var(--rs-text-2);
+}
+
+/* Destaque da mensagem original ao tocar na citação */
+@keyframes rsFlash {
+    from { box-shadow: var(--rs-focus-ring); }
+    to { box-shadow: 0 0 0 0 transparent; }
+}
+
+.rsMsgItem.rsMsgFlash .rsBubble {
+    animation: rsFlash 1.2s ease-out;
+}
+
+/* Sem animação: o destaque fica como contorno fixo */
+@media (prefers-reduced-motion: reduce) {
+    .rsMsgItem.rsMsgFlash .rsBubble {
+        animation: none;
+        box-shadow: var(--rs-focus-ring);
+    }
+}

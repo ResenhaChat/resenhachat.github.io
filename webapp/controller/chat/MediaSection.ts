@@ -149,7 +149,10 @@ export default class MediaSection {
         this.startUploadingPulse(pending.conversationId);
 
         try {
-            await this.upload(pending, this.outgoingMessage(pending), abort.signal);
+            const message = this.outgoingMessage(pending);
+
+            await this.upload(pending, message, abort.signal);
+            this.controller.messageActions.forgetSentReply(message.replyToId);
 
             if (this.pending === pending) {
                 this.previewDialog?.close();
@@ -512,11 +515,15 @@ export default class MediaSection {
         return (this.previewDialog?.getModel("compose") as JSONModel | undefined)?.getProperty("/viewOnce") === true;
     }
 
-    /** Foto e vídeo podem ser de visualização única (sem legenda); arquivo não. */
+    /** Foto e vídeo podem ser de visualização única (sem legenda); arquivo não. A resposta ativa vai junto. */
     private outgoingMessage(pending: PendingUpload): MediaMessage {
         const viewOnce = pending.meta.kind !== "File" && this.previewViewOnce();
 
-        return { caption: viewOnce ? "" : this.previewCaption(), viewOnce };
+        return {
+            caption: viewOnce ? "" : this.previewCaption(),
+            viewOnce,
+            replyToId: this.controller.messageActions.getReplyId()
+        };
     }
 
     private viewerMarkup(kind: MediaKind, url: string, viewOnce: boolean): string {
@@ -542,7 +549,7 @@ export default class MediaSection {
 
     /** Anexo só com conversa aberta e composer visível (canal "só admins publicam" para membro comum fica fora). */
     private canAttach(): boolean {
-        return !!this.controller.getOpenConversationId() && (this.controller.byId("composer") as HBox).getVisible();
+        return !!this.controller.getOpenConversationId() && (this.controller.byId("composer") as HBox).getVisible() && !this.controller.messageActions.isEditing();
     }
 
     private hasFiles(event: DomEvent): boolean {

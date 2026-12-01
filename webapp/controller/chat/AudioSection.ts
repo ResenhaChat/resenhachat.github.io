@@ -89,14 +89,16 @@ export default class AudioSection {
         }
 
         const abort = new AbortController();
+        const replyToId = this.controller.messageActions.getReplyId();
 
         this.uploadAbort = abort;
         this.setRecorder({ live: false, uploading: true, progress: 0 });
         this.announce("uploading");
 
         try {
-            await this.upload(recording, abort.signal);
+            await this.upload(recording, replyToId, abort.signal);
             this.close();
+            this.controller.messageActions.forgetSentReply(replyToId);
             this.controller.messages.refreshMessages();
             this.controller.conversations.refresh();
         } catch (error) {
@@ -153,7 +155,7 @@ export default class AudioSection {
     }
 
     /** Upload Kind Audio com a duração medida; a conversa é a de início da gravação. */
-    private async upload(recording: AudioRecording, signal: AbortSignal): Promise<void> {
+    private async upload(recording: AudioRecording, replyToId: string | undefined, signal: AbortSignal): Promise<void> {
         const conversationId = this.recordingConversationId;
         const media = this.controller.getAppComponent().getMediaService();
         const viewOnce = this.controller.getUiModel().getProperty("/recorder/viewOnce") === true;
@@ -166,7 +168,7 @@ export default class AudioSection {
             durationSeconds: recording.durationSeconds
         }, (fraction) => this.reportUploadProgress(fraction), signal);
 
-        await media.sendUploaded(conversationId, uploadId, { caption: "", viewOnce }, signal);
+        await media.sendUploaded(conversationId, uploadId, { caption: "", viewOnce, replyToId }, signal);
     }
 
     private close(): void {

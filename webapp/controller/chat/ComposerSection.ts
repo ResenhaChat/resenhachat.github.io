@@ -1,7 +1,7 @@
 import type TextArea from "sap/m/TextArea";
 import type Chat from "../Chat.controller";
 
-/** Campo de mensagem: Enter envia, Shift+Enter quebra linha, "digitando…" e rascunho por conversa. */
+/** Campo de mensagem: Enter envia (ou salva a edição), Shift+Enter quebra linha, Esc cancela resposta/edição, "digitando…" e rascunho por conversa. */
 export default class ComposerSection {
 
     private currentConversationId = "";
@@ -17,13 +17,16 @@ export default class ComposerSection {
                     event.preventDefault();
                     void this.onSend();
                 }
-            }
+            },
+            onsapescape: () => this.controller.messageActions.cancelCurrent()
         });
     }
 
-    /** Guarda o rascunho da conversa atual e carrega o da nova. */
+    /** Guarda o rascunho da conversa atual e carrega o da nova; resposta e edição não passam de uma conversa para outra. */
     public switchTo(conversationId: string): void {
         const ui = this.controller.getUiModel();
+
+        this.controller.messageActions.resetForConversation();
 
         if (this.currentConversationId) {
             ui.setProperty(`/drafts/${this.currentConversationId}`, ui.getProperty("/draft") as string);
@@ -42,9 +45,31 @@ export default class ComposerSection {
     };
 
     public onSend = async (): Promise<void> => {
+        if (this.controller.getUiModel().getProperty("/editing")) {
+            await this.controller.messageActions.onSaveEdit();
+            return;
+        }
+
+        await this.sendText();
+    };
+
+    /** Botão principal: editando salva; com texto envia; com o campo vazio começa a gravar o áudio. */
+    public onPrimary = (): void => {
+        const ui = this.controller.getUiModel();
+        const draft = (ui.getProperty("/draft") as string).trim();
+
+        if (draft || ui.getProperty("/editing")) {
+            void this.onSend();
+        } else {
+            void this.controller.audio.onStart();
+        }
+    };
+
+    private async sendText(): Promise<void> {
         const ui = this.controller.getUiModel();
         const text = (ui.getProperty("/draft") as string).trim();
         const conversationId = this.currentConversationId;
+        const replyToId = this.controller.messageActions.getReplyId();
 
         if (!text || !conversationId || ui.getProperty("/sending") === true) {
             return;
@@ -53,9 +78,10 @@ export default class ComposerSection {
         ui.setProperty("/sending", true);
 
         try {
-            await this.controller.getChatService().sendMessage(conversationId, text);
+            await this.controller.getChatService().sendMessage(conversationId, text, replyToId);
 
             ui.setProperty("/draft", "");
+            this.controller.messageActions.forgetSentReply(replyToId);
             this.controller.messages.refreshMessages();
             this.controller.conversations.refresh();
         } catch (error) {
@@ -64,18 +90,7 @@ export default class ComposerSection {
             ui.setProperty("/sending", false);
             this.getInput().focus();
         }
-    };
-
-    /** Botão principal: com texto envia; com o campo vazio começa a gravar o áudio. */
-    public onPrimary = (): void => {
-        const draft = (this.controller.getUiModel().getProperty("/draft") as string).trim();
-
-        if (draft) {
-            void this.onSend();
-        } else {
-            void this.controller.audio.onStart();
-        }
-    };
+    }
 
     /** Enter durante a composição de IME (acentos, CJK) confirma a escolha e não envia. */
     private isComposing(event: JQuery.Event & { originalEvent?: Event }): boolean {

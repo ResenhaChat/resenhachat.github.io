@@ -1,6 +1,7 @@
 import DateFormat from "sap/ui/core/format/DateFormat";
 import { getRuntimeConfig } from "../auth/RuntimeConfig";
 import type { ChatActivity } from "../service/RealtimeEvents";
+import type { EditingState } from "../Component";
 
 type DateLike = string | Date | null | undefined;
 type TextProvider = (key: string, parameters?: unknown[]) => string;
@@ -35,6 +36,12 @@ const VIEW_ONCE_ICONS: Record<string, string> = {
     Image: "sap-icon://attachment-photo",
     Video: "sap-icon://video",
     Audio: "sap-icon://microphone"
+};
+const REPLY_MEDIA_LABELS: Record<string, { icon: string; key: string }> = {
+    Image: { icon: "📷", key: "mediaKindPhoto" },
+    Video: { icon: "🎥", key: "mediaKindVideo" },
+    Audio: { icon: "🎤", key: "mediaKindAudio" },
+    File: { icon: "📎", key: "file" }
 };
 const VIEW_ONCE_KIND_KEYS: Record<string, string> = { Image: "mediaKindPhoto", Video: "mediaKindVideo", Audio: "mediaKindAudio" };
 const INVITE_STATUS_KEYS: Record<string, string> = {
@@ -278,13 +285,73 @@ const formatter = {
         return !!formatter.activityIcon(conversationId, activities);
     },
 
-    /** Botão principal do composer: com texto envia; sem texto grava áudio. */
-    primaryIcon(draft: string | null | undefined): string {
+    /** Botão principal do composer: editando salva; com texto envia; sem texto grava áudio. */
+    primaryIcon(draft: string | null | undefined, editing: EditingState | null): string {
+        if (editing) {
+            return "sap-icon://accept";
+        }
+
         return draft?.trim() ? "sap-icon://paper-plane" : "sap-icon://microphone";
     },
 
-    primaryTooltip(draft: string | null | undefined): string {
+    primaryTooltip(draft: string | null | undefined, editing: EditingState | null): string {
+        if (editing) {
+            return getText("saveEdit");
+        }
+
         return getText(draft?.trim() ? "sendTooltip" : "recordAudio");
+    },
+
+    /** Edição de texto não salva com o campo vazio; legenda de mídia pode ficar vazia. */
+    primaryEnabled(sending: boolean | undefined, draft: string | null | undefined, editing: EditingState | null): boolean {
+        if (sending) {
+            return false;
+        }
+
+        return !editing || editing.allowEmpty || !!draft?.trim();
+    },
+
+    /** Barra de resposta: "Respondendo a <nome>". */
+    replyingTitle(senderName: string | null | undefined): string {
+        return getText("replyingTo", [senderName ?? ""]);
+    },
+
+    /** Citação visível só quando a mensagem é resposta. */
+    hasReply(replyToId: string | null | undefined): boolean {
+        return !!replyToId;
+    },
+
+    /** Prévia de uma mensagem citada ou da barra de resposta: rótulo de mídia, texto em uma linha, nunca o conteúdo de visualização única. */
+    replySnippet(kind: string | null | undefined, text: string | null | undefined, fileName: string | null | undefined,
+        deletedAt: DateLike, isViewOnce: boolean | undefined): string {
+        if (toDate(deletedAt)) {
+            return getText("messageDeleted");
+        }
+
+        if (isViewOnce) {
+            return getText("viewOnce");
+        }
+
+        const caption = formatter.messagePreview(text);
+        const media = REPLY_MEDIA_LABELS[kind ?? ""];
+
+        if (!media) {
+            return caption;
+        }
+
+        const label = `${media.icon} ${kind === "File" && fileName ? fileName : getText(media.key)}`;
+
+        return caption ? `${label} · ${caption}` : label;
+    },
+
+    /** Mensagem que aceita resposta e, portanto, tem menu de ações: não é do sistema nem apagada. */
+    isReplyable(kind: string | null | undefined, deletedAt: DateLike): boolean {
+        return formatter.isNotSystem(kind) && !toDate(deletedAt);
+    },
+
+    /** Cor de acento do autor citado; sempre texto (o CustomData exige string), vazio quando não é resposta. */
+    quoteAccent(replyToId: string | null | undefined, senderId: string | null | undefined): string {
+        return replyToId ? formatter.accentIndex(senderId) : "";
     },
 
     /** Sem a barra de gravação aberta, o composer aparece conforme a permissão de postar. */

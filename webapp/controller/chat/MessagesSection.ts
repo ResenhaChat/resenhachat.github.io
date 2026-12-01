@@ -10,7 +10,7 @@ import type Context from "sap/ui/model/odata/v4/Context";
 import type Chat from "../Chat.controller";
 import formatter from "../../model/formatter";
 import { isNotFound, isUnauthorized } from "../../util/errors";
-import type { ChatActivity, ConversationChangedPayload, ConversationLeftPayload, MessageCreatedPayload, MessageViewedPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
+import type { ChatActivity, ConversationChangedPayload, ConversationLeftPayload, MessageCreatedPayload, MessageUpdatedPayload, MessageViewedPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
 
 interface MessageRow {
     ID: string;
@@ -26,6 +26,8 @@ const NEAR_BOTTOM_PX = 80;
 const CONVERSATION_GROUP = "conversation";
 /** Campos que mudam quando alguém abre uma visualização única (relidos só na mensagem afetada). */
 export const VIEW_ONCE_FIELDS = ["ViewedByMe", "ViewCount", "IsExpired"];
+/** Campos que mudam quando alguém edita o texto ou a legenda (relidos só na mensagem afetada). */
+export const EDIT_FIELDS = ["Text", "EditedAt", "CanEdit"];
 
 /**
  * Cabeçalho + lista de mensagens da conversa aberta (/Conversations(<id>)/Messages).
@@ -102,6 +104,13 @@ export default class MessagesSection {
         }
     };
 
+    /** Mensagem editada: relê a bolha (se está carregada) e as citações que mostram essa mensagem. */
+    private readonly onMessageUpdated = (payload: MessageUpdatedPayload): void => {
+        if (payload.ConversationId === this.conversationId) {
+            void this.refreshEdited(payload.MessageId);
+        }
+    };
+
     private readonly onReconnected = (): void => {
         if (this.conversationId) {
             this.refreshMessages();
@@ -142,6 +151,7 @@ export default class MessagesSection {
 
         realtime.on("message.created", this.onMessageCreated);
         realtime.on("message.viewed", this.onMessageViewed);
+        realtime.on("message.updated", this.onMessageUpdated);
         realtime.on("reconnected", this.onReconnected);
         realtime.on("conversation.updated", this.onConversationChanged);
         realtime.on("conversation.left", this.onConversationLeft);
@@ -156,6 +166,7 @@ export default class MessagesSection {
 
         realtime.off("message.created", this.onMessageCreated);
         realtime.off("message.viewed", this.onMessageViewed);
+        realtime.off("message.updated", this.onMessageUpdated);
         realtime.off("reconnected", this.onReconnected);
         realtime.off("conversation.updated", this.onConversationChanged);
         realtime.off("conversation.left", this.onConversationLeft);
@@ -305,6 +316,8 @@ export default class MessagesSection {
             return;
         }
 
+        this.controller.messageActions.markQuote(item);
+
         const isSystem = message.Kind === "System";
         const startsDay = !previous || !formatter.sameDay(message.createdAt, previous.createdAt);
         const separator = (item.getContent()[0] as VBox).getItems()[0] as Text;
@@ -347,16 +360,35 @@ export default class MessagesSection {
         return !dom || dom.scrollHeight - dom.scrollTop - dom.clientHeight < NEAR_BOTTOM_PX;
     }
 
-    /** Só a mensagem afetada relê os campos de visualização; se ela não está na lista carregada, relê a lista. */
-    public async refreshMessage(messageId: string): Promise<void> {
-        const context = this.getBinding()?.getAllCurrentContexts().find((item) => item.getProperty("ID") === messageId);
+    /** Só a mensagem afetada relê os campos pedidos; se ela não está na lista carregada, relê a lista. */
+    public async refreshMessage(messageId: string, fields: string[] = VIEW_ONCE_FIELDS): Promise<void> {
+        const context = this.findContext(messageId);
 
         if (!context) {
             await this.reloadMessages();
             return;
         }
 
-        await context.requestSideEffects(VIEW_ONCE_FIELDS, "$auto");
+        await context.requestSideEffects(fields, "$auto");
+    }
+
+    private async refreshEdited(messageId: string): Promise<void> {
+        if (this.findContext(messageId)) {
+            await this.refreshMessage(messageId, EDIT_FIELDS).catch(() => undefined);
+        }
+
+        this.refreshQuotesOf(messageId);
+    }
+
+    /** A citação de outras mensagens (ReplyTo/Text) também muda quando a original é editada. */
+    private refreshQuotesOf(messageId: string): void {
+        this.getBinding()?.getAllCurrentContexts()
+            .filter((context) => context.getProperty("ReplyTo/ID") === messageId)
+            .forEach((context) => void context.requestSideEffects(["ReplyTo/Text"], "$auto").catch(() => undefined));
+    }
+
+    public findContext(messageId: string): Context | undefined {
+        return this.getBinding()?.getAllCurrentContexts().find((context) => context.getProperty("ID") === messageId);
     }
 
     /** Recarrega a lista pelo próprio binding ($$ownRequest) para trazer mensagens novas. */

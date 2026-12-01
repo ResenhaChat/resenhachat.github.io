@@ -109,6 +109,11 @@ export default class ChatService {
         return upload.ID;
     }
 
+    /** Edita o texto (ou a legenda) de uma mensagem própria; a regra de prazo e tipo é do servidor. */
+    public async editMessage(Message_ID: string, Text: string): Promise<void> {
+        await this.invoke("EditMessage", { Message_ID, Text });
+    }
+
     public async markAsRead(ConversationId: string): Promise<void> {
         await this.invoke("MarkAsRead", { Conversation_ID: ConversationId });
     }
