@@ -303,8 +303,9 @@
                                             <Text class="rsViewOnceStatus"
                                                 text="{parts: [{path: 'Sender/ID', targetType: 'any'}, {path: 'session>/user/ID'}, {path: 'ViewedByMe', targetType: 'any'}, {path: 'ViewCount', targetType: 'any'}, {path: 'IsExpired', targetType: 'any'}, {path: 'Conversation/Kind', targetType: 'any'}], formatter: '.formatter.viewOnceStatus'}" />
                                         </VBox>
-                                        <Text class="rsText"
-                                            text="{parts: [{path: 'Text', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.messageText'}" />
+                                        <FormattedText class="rsText"
+                                            htmlText="{parts: [{path: 'Text', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.messageHtml'}"
+                                            convertLinksToAnchorTags="ProtocolOnly" />
                                         <HBox class="rsMeta" renderType="Bare" justifyContent="End" alignItems="Center">
                                             <Text class="rsEdited" text="{i18n>edited}"
                                                 visible="{parts: [{path: 'EditedAt', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isEdited'}" />

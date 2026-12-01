@@ -1106,12 +1106,23 @@ body {
 .rsMsgItem.rsAccent9 .rsSender { color: var(--sapAccentColor9); }
 .rsMsgItem.rsAccent10 .rsSender { color: var(--sapAccentColor10); }
 
-.sapMText.rsText {
+.sapMFT.rsText {
     font-size: 0.9375rem;
     line-height: 1.4;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     color: inherit;
+}
+
+.rsBubble .sapMFT a {
+    color: var(--rs-brand);
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.rsMsgItem[data-rs-mine="true"] .rsBubble .sapMFT a {
+    color: var(--rs-on-brand);
 }
 
 .rsMeta {

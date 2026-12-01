@@ -41,6 +41,13 @@ const INVITE_STATUS_KEYS: Record<string, string> = {
     Revoked: "inviteStatusRevoked",
     Exhausted: "inviteStatusExhausted"
 };
+const HTML_ESCAPES: Record<string, string> = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+};
 
 /** Estado de reprodução de uma bolha de áudio (JSONModel "playback", só UI). */
 export interface AudioPlayerState {
@@ -136,6 +143,11 @@ function playerOf(messageId: string | null | undefined, players: PlayerMap): Aud
 
 function viewOnceKindKey(kind: string | null | undefined): string {
     return VIEW_ONCE_KIND_KEYS[kind ?? ""] ?? VIEW_ONCE_KIND_KEYS.Image;
+}
+
+/** Escapa o HTML do usuário e preserva ':' '/' '#' e quebras de linha para o detector de URLs e o CSS pre-wrap. */
+function escapeMessageHtml(value: string): string {
+    return value.replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
 }
 
 function pad(value: number): string {
@@ -283,8 +295,9 @@ const formatter = {
         return (count ?? 0) > 0;
     },
 
-    messageText(text: string | null | undefined, deletedAt: DateLike): string {
-        return toDate(deletedAt) ? getText("messageDeleted") : text ?? "";
+    /** Corpo da mensagem no FormattedText: HTML seguro, com URLs convertidas em links pelo controle. */
+    messageHtml(text: string | null | undefined, deletedAt: DateLike): string {
+        return escapeMessageHtml(toDate(deletedAt) ? getText("messageDeleted") : text ?? "");
     },
 
     /** Prévia da última mensagem (texto de até 200 caracteres): uma linha só. */
