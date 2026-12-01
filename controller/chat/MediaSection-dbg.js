@@ -48,6 +48,8 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
   class MediaSection {
     formatter = formatter;
     pending = null;
+    /** Mensagem cuja mídia está no visualizador: a exclusão dela fecha o visualizador. */
+    viewerMessageId = "";
     constructor(controller) {
       this.controller = controller;
     }
@@ -151,13 +153,15 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
       }
     };
     onOpenViewer = async event => {
-      const attachment = this.attachmentOf(event.getSource().getBindingContext()?.getObject());
+      const context = event.getSource().getBindingContext();
+      const attachment = this.attachmentOf(context?.getObject());
       const url = attachment ? formatter.attachmentUrl(attachment.ID, "Content", this.mediaToken()) : undefined;
-      if (!attachment || !url) {
+      const messageId = context?.getProperty("ID") ?? "";
+      if (!attachment || !url || context?.getProperty("DeletedAt")) {
         return;
       }
       if (attachment.Kind === "File") {
-        await this.controller.pdfViewer.open(url, attachment.FileName, formatter.attachmentDownloadUrl(attachment.ID, this.mediaToken()) ?? url);
+        await this.controller.pdfViewer.open(url, attachment.FileName, formatter.attachmentDownloadUrl(attachment.ID, this.mediaToken()) ?? url, messageId);
         return;
       }
       await this.openViewer({
@@ -165,7 +169,8 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
         fileName: attachment.FileName,
         url,
         downloadUrl: formatter.attachmentDownloadUrl(attachment.ID, this.mediaToken()),
-        viewOnce: false
+        viewOnce: false,
+        messageId
       });
     };
 
@@ -177,6 +182,7 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
         url,
         viewOnce
       } = options;
+      this.viewerMessageId = options.messageId;
       viewer.getModel("compose").setData({
         kind,
         fileName: options.fileName,
@@ -204,7 +210,15 @@ sap.ui.define(["sap/base/security/encodeXML", "../../model/formatter", "../../ut
     onCloseViewer = () => {
       this.viewerDialog?.close();
     };
+
+    /** Mensagem apagada que está no visualizador: fecha; o afterClose solta a URL e relê os campos de visualização. */
+    closeViewerOf(messageId) {
+      if (this.viewerMessageId === messageId) {
+        this.onCloseViewer();
+      }
+    }
     onViewerClosed = () => {
+      this.viewerMessageId = "";
       this.patchViewer({
         imageUrl: "",
         videoHtml: ""

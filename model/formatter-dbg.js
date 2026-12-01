@@ -264,9 +264,9 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     replyingTitle(senderName) {
       return getText("replyingTo", [senderName ?? ""]);
     },
-    /** Citação visível só quando a mensagem é resposta. */
-    hasReply(replyToId) {
-      return !!replyToId;
+    /** Citação visível só quando a mensagem é resposta e não foi apagada. */
+    hasReply(replyToId, deletedAt) {
+      return !!replyToId && !toDate(deletedAt);
     },
     /** Prévia de uma mensagem citada ou da barra de resposta: rótulo de mídia, texto em uma linha, nunca o conteúdo de visualização única. */
     replySnippet(kind, text, fileName, deletedAt, isViewOnce) {
@@ -336,6 +336,18 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     },
     isEdited(editedAt, deletedAt) {
       return !!toDate(editedAt) && !toDate(deletedAt);
+    },
+    /** Rótulo "Encaminhada" só em mensagem encaminhada que não foi apagada. */
+    /** Mensagem apagada para todos: o balão mostra o aviso com ícone no lugar do conteúdo. */
+    isDeletedMessage(deletedAt) {
+      return !!toDate(deletedAt);
+    },
+    isForwardedLabel(isForwarded, deletedAt) {
+      return !!isForwarded && !toDate(deletedAt);
+    },
+    /** Atributo da bolha (CSS): "true" quando a mensagem foi apagada para todos. */
+    deletedFlag(deletedAt) {
+      return String(!!toDate(deletedAt));
     },
     firstName(name) {
       return (name ?? "").trim().split(/\s+/)[0] ?? "";
@@ -416,6 +428,15 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
     /** Pessoa da lista de seleção: mostra o check quando já está escolhida. */
     isPicked(userId, selected) {
       return !!userId && !!selected?.some(person => person.ID === userId);
+    },
+    isPickedConversation(conversationId, selected) {
+      return !!conversationId && !!selected?.includes(conversationId);
+    },
+    hasForwardTargets(selected) {
+      return !!selected?.length;
+    },
+    forwardCountLabel(selected, max) {
+      return getText("forwardCount", [selected?.length ?? 0, max ?? 0]);
     },
     isDirectOnline(kind, peerId, online) {
       return formatter.isDirect(kind) && formatter.isOnline(peerId, online);
@@ -503,8 +524,8 @@ sap.ui.define(["sap/ui/core/format/DateFormat", "../auth/RuntimeConfig"], functi
       return photo ?? (formatter.conversationIcon(kind) || undefined);
     },
     /** Miniatura da foto ou do vídeo; foto sem miniatura usa o original; vídeo sem miniatura fica sem imagem. */
-    attachmentThumbSrc(attachmentId, thumbnailMimeType, kind, mediaToken) {
-      if (!thumbnailMimeType && kind !== "Image") {
+    attachmentThumbSrc(attachmentId, thumbnailMimeType, kind, mediaToken, deletedAt) {
+      if (toDate(deletedAt) || !thumbnailMimeType && kind !== "Image") {
         return undefined;
       }
       return attachmentUrl(attachmentId, thumbnailMimeType ? "Thumbnail" : "Content", mediaToken);

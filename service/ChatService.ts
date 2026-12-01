@@ -114,6 +114,18 @@ export default class ChatService {
         await this.invoke("EditMessage", { Message_ID, Text });
     }
 
+    /** Apaga para todos (remetente, dono ou admin): texto e anexo somem para todos os membros. */
+    public async deleteMessage(Message_ID: string): Promise<void> {
+        await this.invoke("DeleteMessage", { Message_ID });
+    }
+
+    /** Copia a mensagem para as conversas escolhidas (1 a 5); devolve quantas foram criadas. */
+    public async forwardMessage(Message_ID: string, ConversationIds: string[]): Promise<number> {
+        const result = await this.invokeWithResult<{ value?: number }>("ForwardMessage", { Message_ID, ConversationIds });
+
+        return result.value ?? 0;
+    }
+
     public async markAsRead(ConversationId: string): Promise<void> {
         await this.invoke("MarkAsRead", { Conversation_ID: ConversationId });
     }

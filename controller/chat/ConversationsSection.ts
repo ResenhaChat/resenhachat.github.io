@@ -11,6 +11,7 @@ import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
 import type Chat from "../Chat.controller";
 import ThemeManager from "../../util/ThemeManager";
 import { showUnreadCount } from "../../util/pwa";
+import { conversationSearchFilter } from "../../util/conversationFilter";
 import type { ThemeMode } from "../../util/ThemeManager";
 import type { ConversationReadPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
 
@@ -20,7 +21,6 @@ const REFRESH_DEBOUNCE_MS = 300;
 /**
  * Lista das minhas participações (/Members com IsArchived eq false, ou true na visão "Arquivadas"),
  * busca pelo nome da conversa, menu do usuário e tema.
- * Limitação: conversas Direct não têm Name, então a busca não encontra pelo nome da outra pessoa.
  */
 export default class ConversationsSection {
 
@@ -55,6 +55,7 @@ export default class ConversationsSection {
 
         realtime.on("message.created", this.onRealtimeChange);
         realtime.on("message.updated", this.onRealtimeChange);
+        realtime.on("message.deleted", this.onRealtimeChange);
         realtime.on("conversation.read", this.onConversationRead);
         realtime.on("conversation.created", this.onRealtimeChange);
         realtime.on("conversation.updated", this.onRealtimeChange);
@@ -70,6 +71,7 @@ export default class ConversationsSection {
 
         realtime.off("message.created", this.onRealtimeChange);
         realtime.off("message.updated", this.onRealtimeChange);
+        realtime.off("message.deleted", this.onRealtimeChange);
         realtime.off("conversation.read", this.onConversationRead);
         realtime.off("conversation.created", this.onRealtimeChange);
         realtime.off("conversation.updated", this.onRealtimeChange);
@@ -192,7 +194,7 @@ export default class ConversationsSection {
         ];
 
         if (this.searchTerm) {
-            filters.push(new Filter({ path: "Conversation/Name", operator: FilterOperator.Contains, value1: this.searchTerm, caseSensitive: false }));
+            filters.push(conversationSearchFilter(this.searchTerm, this.controller.getMyId()));
         }
 
         return filters;

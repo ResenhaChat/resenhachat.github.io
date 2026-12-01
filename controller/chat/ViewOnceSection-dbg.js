@@ -25,6 +25,10 @@ sap.ui.define(["./MessagesSection", "../../util/errors"], function (___MessagesS
       const source = event.getSource();
       const context = source.getBindingContext();
       const row = context?.getObject();
+      if (row?.DeletedAt) {
+        this.controller.showToast("deletedToast");
+        return;
+      }
       if (!context || !row?.Attachment || this.opening.has(row.ID)) {
         return;
       }
@@ -39,7 +43,8 @@ sap.ui.define(["./MessagesSection", "../../util/errors"], function (___MessagesS
           kind: row.Attachment.Kind,
           fileName: row.Attachment.Kind === "Audio" ? this.controller.getText("mediaKindAudio") : row.Attachment.FileName,
           url: this.objectUrl,
-          viewOnce: true
+          viewOnce: true,
+          messageId: row.ID
         });
       } catch (error) {
         await this.reportFailure(error, context);
@@ -58,7 +63,7 @@ sap.ui.define(["./MessagesSection", "../../util/errors"], function (___MessagesS
     };
     async reportFailure(error, context) {
       if (isGone(error)) {
-        this.controller.showToast("viewOnceAlreadyViewed");
+        this.controller.showToast(context.getProperty("DeletedAt") ? "deletedToast" : "viewOnceAlreadyViewed");
         await this.refreshRow(context);
         return;
       }

@@ -57,6 +57,12 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
     onCopy = event => {
       void this.copy(this.contextOf(event));
     };
+    onForward = event => {
+      void this.controller.forward.open(this.contextOf(event).getProperty("ID"));
+    };
+    onDelete = event => {
+      void this.deleteForAll(this.contextOf(event));
+    };
     onCancelReply = () => {
       this.clearReply();
       this.focusInput();
@@ -79,6 +85,16 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
     resetForConversation() {
       this.cancelEdit();
       this.clearReply();
+    }
+
+    /** Mensagem apagada: sai da barra de resposta e da edição se for ela. */
+    forgetMessage(messageId) {
+      if (this.getReplyId() === messageId) {
+        this.clearReply();
+      }
+      if (this.controller.getUiModel().getProperty("/editing")?.id === messageId) {
+        this.cancelEdit();
+      }
     }
     getReplyId() {
       return this.controller.getUiModel().getProperty("/reply")?.id;
@@ -249,6 +265,12 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
       if (item === this.controller.byId("messageMenuEdit")) {
         return this.offersEdit(context);
       }
+      if (item === this.controller.byId("messageMenuForward")) {
+        return this.offersForward(context);
+      }
+      if (item === this.controller.byId("messageMenuDelete")) {
+        return this.offersDelete(context);
+      }
       return this.offersCopy(context);
     }
     offersReply(context) {
@@ -263,6 +285,16 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
     /** Visualização única nunca tem texto copiado: o conteúdo só é visto uma vez. */
     offersCopy(context) {
       return !!context.getProperty("Text") && !context.getProperty("DeletedAt") && !context.getProperty("IsViewOnce");
+    }
+
+    /** Encaminhar copia o conteúdo: não vale para aviso do sistema, mensagem apagada nem visualização única. */
+    offersForward(context) {
+      return formatter.isReplyable(context.getProperty("Kind"), context.getProperty("DeletedAt")) && !context.getProperty("IsViewOnce");
+    }
+
+    /** Apagar para todos vale só quando o servidor diz que eu posso (remetente, dono ou admin) e a mensagem ainda existe. */
+    offersDelete(context) {
+      return context.getProperty("CanDelete") === true && !context.getProperty("DeletedAt");
     }
     isWithinEditWindow(context) {
       const createdAt = context.getProperty("createdAt");
@@ -306,6 +338,22 @@ sap.ui.define(["sap/ui/core/Element", "../../model/formatter", "../../util/MenuI
         ui.setProperty("/draft", editing.draftBeforeEdit);
         ui.setProperty("/editing", null);
       }
+    }
+
+    /** Confirma e apaga para todos; o feedback é local (a lista de conversas chega pelo evento message.deleted). */
+    async deleteForAll(context) {
+      const messageId = context.getProperty("ID");
+      if (!(await this.controller.confirm("deleteConfirm"))) {
+        return;
+      }
+      try {
+        await this.controller.getChatService().deleteMessage(messageId);
+      } catch (error) {
+        await this.controller.handleError(error, "deleteError");
+        return;
+      }
+      this.controller.showToast("deletedToast");
+      await this.controller.messages.applyDeletion(messageId);
     }
     async saveEdited(messageId, text) {
       const ui = this.controller.getUiModel();

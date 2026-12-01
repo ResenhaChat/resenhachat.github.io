@@ -43,6 +43,7 @@ export interface ViewerOptions {
     url: string;
     downloadUrl?: string;
     viewOnce: boolean;
+    messageId: string;
 }
 
 interface PendingUpload {
@@ -87,6 +88,9 @@ export default class MediaSection {
     private previewDialog?: Dialog;
 
     private viewerDialog?: Dialog;
+
+    /** Mensagem cuja mídia está no visualizador: a exclusão dela fecha o visualizador. */
+    private viewerMessageId = "";
 
     private inputDelegate?: DelegateHandlers;
 
@@ -193,15 +197,17 @@ export default class MediaSection {
     };
 
     public onOpenViewer = async (event: Image$PressEvent): Promise<void> => {
-        const attachment = this.attachmentOf(event.getSource().getBindingContext()?.getObject());
+        const context = event.getSource().getBindingContext();
+        const attachment = this.attachmentOf(context?.getObject());
         const url = attachment ? formatter.attachmentUrl(attachment.ID, "Content", this.mediaToken()) : undefined;
+        const messageId = (context?.getProperty("ID") as string | undefined) ?? "";
 
-        if (!attachment || !url) {
+        if (!attachment || !url || context?.getProperty("DeletedAt")) {
             return;
         }
 
         if (attachment.Kind === "File") {
-            await this.controller.pdfViewer.open(url, attachment.FileName, formatter.attachmentDownloadUrl(attachment.ID, this.mediaToken()) ?? url);
+            await this.controller.pdfViewer.open(url, attachment.FileName, formatter.attachmentDownloadUrl(attachment.ID, this.mediaToken()) ?? url, messageId);
             return;
         }
 
@@ -210,7 +216,8 @@ export default class MediaSection {
             fileName: attachment.FileName,
             url,
             downloadUrl: formatter.attachmentDownloadUrl(attachment.ID, this.mediaToken()),
-            viewOnce: false
+            viewOnce: false,
+            messageId
         });
     };
 
@@ -218,6 +225,8 @@ export default class MediaSection {
     public async openViewer(options: ViewerOptions): Promise<void> {
         const viewer = await this.getViewerDialog();
         const { kind, url, viewOnce } = options;
+
+        this.viewerMessageId = options.messageId;
 
         (viewer.getModel("compose") as JSONModel).setData({
             kind,
@@ -252,7 +261,15 @@ export default class MediaSection {
         this.viewerDialog?.close();
     };
 
+    /** Mensagem apagada que está no visualizador: fecha; o afterClose solta a URL e relê os campos de visualização. */
+    public closeViewerOf(messageId: string): void {
+        if (this.viewerMessageId === messageId) {
+            this.onCloseViewer();
+        }
+    }
+
     public onViewerClosed = (): void => {
+        this.viewerMessageId = "";
         this.patchViewer({ imageUrl: "", videoHtml: "" });
         this.controller.viewOnce.onViewerClosed();
     };

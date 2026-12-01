@@ -79,16 +79,34 @@ sap.ui.define(["sap/ui/model/json/JSONModel", "../../util/errors"], function (JS
 
     /** Cancela downloads em curso, pausa e solta os áudios e revoga as object URLs (troca de conversa, saída da tela). */
     releaseAll() {
-      this.loads.forEach(({
-        abort
-      }) => abort.abort());
-      this.loads.clear();
-      this.elements.forEach(audio => this.detach(audio));
-      this.elements.clear();
-      this.urls.forEach(url => URL.revokeObjectURL(url));
-      this.urls.clear();
+      const ids = new Set([...Array.from(this.loads.keys()), ...Array.from(this.elements.keys()), ...Array.from(this.urls.keys())]);
+      ids.forEach(id => this.releaseMessage(id));
       this.activeId = "";
       this.model.setProperty("/players", {});
+    }
+
+    /** Mensagem apagada: para e solta só o áudio dela; os demais continuam como estão. */
+    releaseMessage(messageId) {
+      const audio = this.elements.get(messageId);
+      const url = this.urls.get(messageId);
+      this.loads.get(messageId)?.abort.abort();
+      this.loads.delete(messageId);
+      this.elements.delete(messageId);
+      this.urls.delete(messageId);
+      if (audio) {
+        this.detach(audio);
+      }
+      if (url) {
+        URL.revokeObjectURL(url);
+      }
+      if (this.activeId === messageId) {
+        this.activeId = "";
+      }
+      const players = this.model.getProperty("/players");
+      this.model.setProperty("/players", {
+        ...players,
+        [messageId]: undefined
+      });
     }
     async play(row) {
       const audio = await this.ensure(row);

@@ -1,0 +1,56 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+>
+    <Dialog id="forwardDialog" title="{i18n>forwardTitle}" contentWidth="26rem"
+        stretch="{device>/system/phone}" class="rsPeopleDialog">
+        <content>
+            <VBox class="rsPeopleBody" renderType="Bare">
+                <SearchField id="forwardSearch" placeholder="{i18n>forwardSearch}" value="{compose>/term}"
+                    liveChange=".onSearch" class="rsPeopleSearch" />
+                <Text id="forwardCounter" class="rsHint" textAlign="End"
+                    text="{parts: [{path: 'compose>/selected'}, {path: 'compose>/max'}], formatter: '.formatter.forwardCountLabel'}" />
+                <List id="forwardList" mode="MultiSelect" multiSelectMode="ClearAll" includeItemInSelection="true" ariaLabelledBy="forwardCounter" showSeparators="None" noDataText="{i18n>noConversations}"
+                    class="rsPeopleList" growing="true" growingThreshold="30"
+                    selectionChange=".onSelectionChange"
+                    items="{
+                        path: '/Members',
+                        suspended: true,
+                        parameters: {
+                            $orderby: 'Conversation/LastMessageAt desc',
+                            $expand: 'Conversation($select=ID,Kind,Name,OnlyAdminsCanPost,AvatarMimeType,AvatarVersion,DirectPeerHasAvatar,DirectPeerAvatarVersion)'
+                        }
+                    }">
+                    <CustomListItem type="Inactive" class="rsForwardItem"
+                        selected="{parts: [{path: 'Conversation_ID', targetType: 'any'}, {path: 'compose>/selected'}], formatter: '.formatter.isPickedConversation'}">
+                        <HBox class="rsForwardRow" renderType="Bare" alignItems="Center">
+                            <HBox class="rsAvatarWrap" renderType="Bare">
+                                <Avatar displaySize="XS"
+                                    src="{parts: [
+                                        {path: 'Conversation/Kind', targetType: 'any'},
+                                        {path: 'Conversation_ID', targetType: 'any'},
+                                        {path: 'Conversation/AvatarMimeType', targetType: 'any'},
+                                        {path: 'Conversation/AvatarVersion', targetType: 'any'},
+                                        {path: 'DirectPeer_ID', targetType: 'any'},
+                                        {path: 'Conversation/DirectPeerHasAvatar', targetType: 'any'},
+                                        {path: 'Conversation/DirectPeerAvatarVersion', targetType: 'any'},
+                                        {path: 'session>/mediaToken'}
+                                    ], formatter: '.formatter.conversationAvatarSrc'}"
+                                    initials="{path: 'Title', targetType: 'any', formatter: '.formatter.initials'}"
+                                    backgroundColor="{path: 'Conversation_ID', targetType: 'any', formatter: '.formatter.accent'}" />
+                            </HBox>
+                            <Text text="{Title}" maxLines="1" class="rsPersonName" />
+                        </HBox>
+                    </CustomListItem>
+                </List>
+            </VBox>
+        </content>
+        <beginButton>
+            <Button id="forwardConfirm" text="{i18n>forwardAction}" type="Emphasized" press=".onForward"
+                enabled="{path: 'compose>/selected', formatter: '.formatter.hasForwardTargets'}" />
+        </beginButton>
+        <endButton>
+            <Button id="forwardCancel" text="{i18n>cancel}" type="Transparent" class="rsGhostBtn" press=".onClose" />
+        </endButton>
+    </Dialog>
+</core:FragmentDefinition>

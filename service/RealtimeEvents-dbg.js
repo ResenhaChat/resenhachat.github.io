@@ -9,6 +9,8 @@ sap.ui.define([], function () {
 
   /** Mensagem editada (texto ou legenda): todos os membros releem a bolha e as citações que a mostram. */
 
+  /** Mensagem apagada para todos: todos os membros releem a bolha e as citações que a mostram. */
+
   /** Atividade de quem escreve: digitando, gravando áudio ou enviando mídia. */
 
   /** Perfil ou foto de alguém mudou: quem mostra pessoas relê só o que exibe. */
@@ -19,7 +21,7 @@ sap.ui.define([], function () {
 
   /** cliente -> servidor */
 
-  const SERVER_EVENT_TYPES = ["presence.snapshot", "presence.changed", "message.created", "message.viewed", "message.updated", "conversation.read", "conversation.created", "conversation.updated", "conversation.left", "members.changed", "typing", "user.updated", "ping", "pong"];
+  const SERVER_EVENT_TYPES = ["presence.snapshot", "presence.changed", "message.created", "message.viewed", "message.updated", "message.deleted", "conversation.read", "conversation.created", "conversation.updated", "conversation.left", "members.changed", "typing", "user.updated", "ping", "pong"];
   function isServerEventType(value) {
     return typeof value === "string" && SERVER_EVENT_TYPES.includes(value);
   }

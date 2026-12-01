@@ -219,7 +219,7 @@
                             path: 'Messages',
                             parameters: {
                                 $$ownRequest: true,
-                                $select: 'CanEdit',
+                                $select: 'CanEdit,CanDelete',
                                 $orderby: 'createdAt desc',
                                 $expand: 'Sender($select=ID,DisplayName,Username,AvatarMimeType,AvatarVersion),Attachment($select=ID,Kind,MimeType,FileName,Size,Width,Height,DurationSeconds,ThumbnailMimeType),Conversation($select=Kind)'
                             },
@@ -229,6 +229,8 @@
                             <customData>
                                 <core:CustomData key="rs-mine" writeToDom="true"
                                     value="{parts: [{path: 'Sender/ID', targetType: 'any'}, {path: 'session>/user/ID'}], formatter: '.formatter.isMine'}" />
+                                <core:CustomData key="rs-deleted" writeToDom="true"
+                                    value="{path: 'DeletedAt', targetType: 'any', formatter: '.formatter.deletedFlag'}" />
                             </customData>
                             <VBox renderType="Bare">
                                 <Text class="rsDaySep" visible="false" />
@@ -244,8 +246,13 @@
                                     </HBox>
                                     <VBox class="rsBubble" renderType="Bare">
                                         <Text text="{Sender/DisplayName}" maxLines="1" class="rsSender" />
+                                        <HBox class="rsForwarded" renderType="Bare" alignItems="Center"
+                                            visible="{parts: [{path: 'IsForwarded', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isForwardedLabel'}">
+                                            <core:Icon src="sap-icon://forward" decorative="true" class="rsForwardedIcon" />
+                                            <Text text="{i18n>forwarded}" class="rsForwardedText" />
+                                        </HBox>
                                         <VBox class="rsQuote" renderType="Bare"
-                                            visible="{path: 'ReplyTo/ID', targetType: 'any', formatter: '.formatter.hasReply'}">
+                                            visible="{parts: [{path: 'ReplyTo/ID', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.hasReply'}">
                                             <customData>
                                                 <core:CustomData key="rs-accent" writeToDom="true"
                                                     value="{parts: [{path: 'ReplyTo/ID', targetType: 'any'}, {path: 'ReplyTo/Sender/ID', targetType: 'any'}], formatter: '.formatter.quoteAccent'}" />
@@ -259,7 +266,7 @@
                                             <VBox class="rsMediaFrame" renderType="Bare"
                                                 visible="{parts: [{path: 'Kind', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isPictureMessage'}">
                                                 <Image class="rsMediaThumb" densityAware="false" alt="{i18n>openMedia}" press=".media.onOpenViewer"
-                                                    src="{parts: [{path: 'Attachment/ID', targetType: 'any'}, {path: 'Attachment/ThumbnailMimeType', targetType: 'any'}, {path: 'Kind', targetType: 'any'}, {path: 'session>/mediaToken'}], formatter: '.formatter.attachmentThumbSrc'}"
+                                                    src="{parts: [{path: 'Attachment/ID', targetType: 'any'}, {path: 'Attachment/ThumbnailMimeType', targetType: 'any'}, {path: 'Kind', targetType: 'any'}, {path: 'session>/mediaToken'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.attachmentThumbSrc'}"
                                                     width="{parts: [{path: 'Attachment/Width', targetType: 'any'}, {path: 'Attachment/Height', targetType: 'any'}], formatter: '.formatter.mediaWidth'}" />
                                                 <HBox class="rsMediaPlay" renderType="Bare" alignItems="Center" justifyContent="Center"
                                                     visible="{parts: [{path: 'Kind', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isVideoMessage'}">
@@ -273,7 +280,7 @@
                                                 visible="{parts: [{path: 'Kind', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isFileMessage'}">
                                                 <Image class="rsMediaThumb" densityAware="false" alt="{i18n>openPdf}" press=".media.onOpenViewer"
                                                     visible="{path: 'Attachment/ThumbnailMimeType', targetType: 'any', formatter: '.formatter.hasThumbnail'}"
-                                                    src="{parts: [{path: 'Attachment/ID', targetType: 'any'}, {path: 'Attachment/ThumbnailMimeType', targetType: 'any'}, {path: 'Kind', targetType: 'any'}, {path: 'session>/mediaToken'}], formatter: '.formatter.attachmentThumbSrc'}"
+                                                    src="{parts: [{path: 'Attachment/ID', targetType: 'any'}, {path: 'Attachment/ThumbnailMimeType', targetType: 'any'}, {path: 'Kind', targetType: 'any'}, {path: 'session>/mediaToken'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.attachmentThumbSrc'}"
                                                     width="{parts: [{path: 'Attachment/Width', targetType: 'any'}, {path: 'Attachment/Height', targetType: 'any'}], formatter: '.formatter.mediaWidth'}" />
                                                 <HBox class="rsMediaFile rsMediaFileRow" renderType="Bare" alignItems="Center">
                                                     <core:Icon src="{path: 'Attachment/MimeType', targetType: 'any', formatter: '.formatter.fileIcon'}" decorative="true" class="rsMediaFileIcon" />
@@ -317,9 +324,13 @@
                                             <Text class="rsViewOnceStatus"
                                                 text="{parts: [{path: 'Sender/ID', targetType: 'any'}, {path: 'session>/user/ID'}, {path: 'ViewedByMe', targetType: 'any'}, {path: 'ViewCount', targetType: 'any'}, {path: 'IsExpired', targetType: 'any'}, {path: 'Conversation/Kind', targetType: 'any'}], formatter: '.formatter.viewOnceStatus'}" />
                                         </VBox>
-                                        <FormattedText class="rsText"
-                                            htmlText="{parts: [{path: 'Text', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.messageHtml'}"
-                                            convertLinksToAnchorTags="ProtocolOnly" />
+                                        <HBox class="rsTextRow" renderType="Bare" alignItems="Center">
+                                            <core:Icon src="sap-icon://cancel" decorative="true" class="rsDeletedIcon"
+                                                visible="{path: 'DeletedAt', targetType: 'any', formatter: '.formatter.isDeletedMessage'}" />
+                                            <FormattedText class="rsText"
+                                                htmlText="{parts: [{path: 'Text', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.messageHtml'}"
+                                                convertLinksToAnchorTags="ProtocolOnly" />
+                                        </HBox>
                                         <HBox class="rsMeta" renderType="Bare" justifyContent="End" alignItems="Center">
                                             <Text class="rsEdited" text="{i18n>edited}"
                                                 visible="{parts: [{path: 'EditedAt', targetType: 'any'}, {path: 'DeletedAt', targetType: 'any'}], formatter: '.formatter.isEdited'}" />
@@ -414,6 +425,8 @@
                 <MenuItem id="messageMenuReply" text="{i18n>menuReply}" icon="sap-icon://response" press=".messageActions.onReply" />
                 <MenuItem id="messageMenuEdit" text="{i18n>menuEdit}" icon="sap-icon://edit" press=".messageActions.onEdit" />
                 <MenuItem id="messageMenuCopy" text="{i18n>menuCopy}" icon="sap-icon://copy" press=".messageActions.onCopy" />
+                <MenuItem id="messageMenuForward" text="{i18n>menuForward}" icon="sap-icon://forward" press=".messageActions.onForward" />
+                <MenuItem id="messageMenuDelete" text="{i18n>menuDelete}" icon="sap-icon://delete" startsSection="true" press=".messageActions.onDelete" />
             </Menu>
 
             <Menu id="groupAvatarMenu">

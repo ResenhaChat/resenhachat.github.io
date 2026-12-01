@@ -55,6 +55,22 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator"], function (
         Text
       });
     }
+
+    /** Apaga para todos (remetente, dono ou admin): texto e anexo somem para todos os membros. */
+    async deleteMessage(Message_ID) {
+      await this.invoke("DeleteMessage", {
+        Message_ID
+      });
+    }
+
+    /** Copia a mensagem para as conversas escolhidas (1 a 5); devolve quantas foram criadas. */
+    async forwardMessage(Message_ID, ConversationIds) {
+      const result = await this.invokeWithResult("ForwardMessage", {
+        Message_ID,
+        ConversationIds
+      });
+      return result.value ?? 0;
+    }
     async markAsRead(ConversationId) {
       await this.invoke("MarkAsRead", {
         Conversation_ID: ConversationId

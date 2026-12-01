@@ -1973,22 +1973,26 @@ body {
 }
 
 .rsPersonItem.sapMLIB,
-.rsChannelItem.sapMLIB {
+.rsChannelItem.sapMLIB,
+.rsForwardItem.sapMLIB {
     border-radius: var(--rs-radius-sm);
     outline: none;
 }
 
 .rsPersonItem.sapMLIB:hover,
-.rsChannelItem.sapMLIB:hover {
+.rsChannelItem.sapMLIB:hover,
+.rsForwardItem.sapMLIB:hover {
     background: var(--rs-surface-2);
 }
 
-.rsPersonItem.sapMLIB.sapMLIBSelected {
+.rsPersonItem.sapMLIB.sapMLIBSelected,
+.rsForwardItem.sapMLIB.sapMLIBSelected {
     background: color-mix(in srgb, var(--rs-brand) 12%, transparent);
 }
 
 .rsPersonItem.sapMLIB:focus-visible,
-.rsChannelItem.sapMLIB:focus-visible {
+.rsChannelItem.sapMLIB:focus-visible,
+.rsForwardItem.sapMLIB:focus-visible {
     outline: none;
     box-shadow: var(--rs-focus-ring);
 }
@@ -2017,12 +2021,14 @@ body {
 
 .rsPersonRow .sapFAvatar,
 .rsMemberRow .sapFAvatar,
-.rsChannelRow .sapFAvatar {
+.rsChannelRow .sapFAvatar,
+.rsForwardRow .sapFAvatar {
     flex: none;
 }
 
 .rsPersonRow,
-.rsChannelRow {
+.rsChannelRow,
+.rsForwardRow {
     gap: 0.75rem;
     padding: 0.25rem 0;
 }
@@ -3131,4 +3137,65 @@ body {
         animation: none;
         box-shadow: var(--rs-focus-ring);
     }
+}
+
+/* ---------- Fase 4 — apagar e encaminhar ---------- */
+/* Rótulo de encaminhada: pequeno e na cor secundária; na bolha própria usa o texto claro do tema para manter o contraste */
+.rsForwarded {
+    gap: 0.25rem;
+    margin-bottom: 0.25rem;
+    color: var(--rs-text-2);
+}
+
+.sapUiIcon.rsForwardedIcon {
+    flex: none;
+    font-size: 0.75rem;
+    color: inherit;
+}
+
+.sapMText.rsForwardedText {
+    font-size: 0.75rem;
+    font-style: italic;
+    color: inherit;
+}
+
+.rsMsgItem[data-rs-mine="true"] .rsForwarded {
+    color: var(--rs-on-brand);
+}
+
+/* Mensagem apagada: texto em itálico e cor secundária (na bolha própria, o texto claro do tema) */
+.rsMsgItem[data-rs-deleted="true"] .sapMFT.rsText {
+    font-style: italic;
+    color: var(--rs-text-2);
+}
+
+.rsMsgItem[data-rs-deleted="true"][data-rs-mine="true"] .sapMFT.rsText {
+    color: var(--rs-on-brand);
+}
+
+/* Diálogo de encaminhar: avatar XS de 2rem sem distorção; a linha segue o espaçamento dos diálogos de pessoas */
+.rsForwardRow .rsAvatarWrap {
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+}
+
+.rsForwardRow .sapFAvatar img {
+    object-fit: cover;
+}
+
+/* Mensagem apagada: ícone de cancelar ao lado do aviso; a linha do texto encolhe sem estourar o balão */
+.rsTextRow {
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.rsTextRow .rsText {
+    min-width: 0;
+}
+
+.sapUiIcon.rsDeletedIcon {
+    flex: none;
+    font-size: 0.875rem;
+    color: inherit;
 }

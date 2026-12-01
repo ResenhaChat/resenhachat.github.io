@@ -7,6 +7,7 @@ import { isGone } from "../../util/errors";
 
 interface ViewOnceRow {
     ID: string;
+    DeletedAt?: string | null;
     Attachment?: AttachmentRow | null;
 }
 
@@ -35,6 +36,11 @@ export default class ViewOnceSection {
         const context = source.getBindingContext() as Context | null;
         const row = context?.getObject() as ViewOnceRow | undefined;
 
+        if (row?.DeletedAt) {
+            this.controller.showToast("deletedToast");
+            return;
+        }
+
         if (!context || !row?.Attachment || this.opening.has(row.ID)) {
             return;
         }
@@ -52,7 +58,8 @@ export default class ViewOnceSection {
                 kind: row.Attachment.Kind,
                 fileName: row.Attachment.Kind === "Audio" ? this.controller.getText("mediaKindAudio") : row.Attachment.FileName,
                 url: this.objectUrl,
-                viewOnce: true
+                viewOnce: true,
+                messageId: row.ID
             });
         } catch (error) {
             await this.reportFailure(error, context);
@@ -72,7 +79,7 @@ export default class ViewOnceSection {
 
     private async reportFailure(error: unknown, context: Context): Promise<void> {
         if (isGone(error)) {
-            this.controller.showToast("viewOnceAlreadyViewed");
+            this.controller.showToast(context.getProperty("DeletedAt") ? "deletedToast" : "viewOnceAlreadyViewed");
             await this.refreshRow(context);
             return;
         }

@@ -10,7 +10,7 @@ import type Context from "sap/ui/model/odata/v4/Context";
 import type Chat from "../Chat.controller";
 import formatter from "../../model/formatter";
 import { isNotFound, isUnauthorized } from "../../util/errors";
-import type { ChatActivity, ConversationChangedPayload, ConversationLeftPayload, MessageCreatedPayload, MessageUpdatedPayload, MessageViewedPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
+import type { ChatActivity, ConversationChangedPayload, ConversationLeftPayload, MessageCreatedPayload, MessageDeletedPayload, MessageUpdatedPayload, MessageViewedPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
 
 interface MessageRow {
     ID: string;
@@ -28,6 +28,10 @@ const CONVERSATION_GROUP = "conversation";
 export const VIEW_ONCE_FIELDS = ["ViewedByMe", "ViewCount", "IsExpired"];
 /** Campos que mudam quando alguém edita o texto ou a legenda (relidos só na mensagem afetada). */
 export const EDIT_FIELDS = ["Text", "EditedAt", "CanEdit"];
+/** Campos que mudam quando a mensagem é apagada para todos: a linha perde texto e anexo e passa a não ter ações. */
+const DELETE_PATHS = ["DeletedAt", "Text", "CanEdit", "CanDelete", { $NavigationPropertyPath: "Attachment" }];
+/** Citações que mostram uma mensagem apagada. */
+const DELETED_QUOTE_PATHS = ["ReplyTo/Text", "ReplyTo/DeletedAt"];
 
 /**
  * Cabeçalho + lista de mensagens da conversa aberta (/Conversations(<id>)/Messages).
@@ -111,6 +115,13 @@ export default class MessagesSection {
         }
     };
 
+    /** Mensagem apagada para todos: a bolha e as citações que a mostram são relidas, e o que estava com ela sai. */
+    private readonly onMessageDeleted = (payload: MessageDeletedPayload): void => {
+        if (payload.ConversationId === this.conversationId) {
+            void this.applyDeletion(payload.MessageId);
+        }
+    };
+
     private readonly onReconnected = (): void => {
         if (this.conversationId) {
             this.refreshMessages();
@@ -152,6 +163,7 @@ export default class MessagesSection {
         realtime.on("message.created", this.onMessageCreated);
         realtime.on("message.viewed", this.onMessageViewed);
         realtime.on("message.updated", this.onMessageUpdated);
+        realtime.on("message.deleted", this.onMessageDeleted);
         realtime.on("reconnected", this.onReconnected);
         realtime.on("conversation.updated", this.onConversationChanged);
         realtime.on("conversation.left", this.onConversationLeft);
@@ -167,6 +179,7 @@ export default class MessagesSection {
         realtime.off("message.created", this.onMessageCreated);
         realtime.off("message.viewed", this.onMessageViewed);
         realtime.off("message.updated", this.onMessageUpdated);
+        realtime.off("message.deleted", this.onMessageDeleted);
         realtime.off("reconnected", this.onReconnected);
         realtime.off("conversation.updated", this.onConversationChanged);
         realtime.off("conversation.left", this.onConversationLeft);
@@ -380,11 +393,22 @@ export default class MessagesSection {
         this.refreshQuotesOf(messageId);
     }
 
-    /** A citação de outras mensagens (ReplyTo/Text) também muda quando a original é editada. */
-    private refreshQuotesOf(messageId: string): void {
+    /** Mensagem apagada (minha ou recebida): solta o que estava com ela e relê a linha e as citações que a mostram. */
+    public async applyDeletion(messageId: string): Promise<void> {
+        this.controller.messageActions.forgetMessage(messageId);
+        this.controller.playback.releaseMessage(messageId);
+        this.controller.media.closeViewerOf(messageId);
+        this.controller.pdfViewer.closeOf(messageId);
+        this.controller.forward.closeFor(messageId);
+        this.refreshQuotesOf(messageId, DELETED_QUOTE_PATHS);
+        await this.findContext(messageId)?.requestSideEffects(DELETE_PATHS, "$auto").catch(() => undefined);
+    }
+
+    /** A citação de outras mensagens (ReplyTo/Text) também muda quando a original é editada ou apagada. */
+    private refreshQuotesOf(messageId: string, paths: string[] = ["ReplyTo/Text"]): void {
         this.getBinding()?.getAllCurrentContexts()
             .filter((context) => context.getProperty("ReplyTo/ID") === messageId)
-            .forEach((context) => void context.requestSideEffects(["ReplyTo/Text"], "$auto").catch(() => undefined));
+            .forEach((context) => void context.requestSideEffects(paths, "$auto").catch(() => undefined));
     }
 
     public findContext(messageId: string): Context | undefined {

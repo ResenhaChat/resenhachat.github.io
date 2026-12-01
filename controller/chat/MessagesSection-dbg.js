@@ -18,6 +18,12 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
   const VIEW_ONCE_FIELDS = ["ViewedByMe", "ViewCount", "IsExpired"];
   /** Campos que mudam quando alguém edita o texto ou a legenda (relidos só na mensagem afetada). */
   const EDIT_FIELDS = ["Text", "EditedAt", "CanEdit"];
+  /** Campos que mudam quando a mensagem é apagada para todos: a linha perde texto e anexo e passa a não ter ações. */
+  const DELETE_PATHS = ["DeletedAt", "Text", "CanEdit", "CanDelete", {
+    $NavigationPropertyPath: "Attachment"
+  }];
+  /** Citações que mostram uma mensagem apagada. */
+  const DELETED_QUOTE_PATHS = ["ReplyTo/Text", "ReplyTo/DeletedAt"];
 
   /**
    * Cabeçalho + lista de mensagens da conversa aberta (/Conversations(<id>)/Messages).
@@ -83,6 +89,13 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
         void this.refreshEdited(payload.MessageId);
       }
     };
+
+    /** Mensagem apagada para todos: a bolha e as citações que a mostram são relidas, e o que estava com ela sai. */
+    onMessageDeleted = payload => {
+      if (payload.ConversationId === this.conversationId) {
+        void this.applyDeletion(payload.MessageId);
+      }
+    };
     onReconnected = () => {
       if (this.conversationId) {
         this.refreshMessages();
@@ -121,6 +134,7 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
       realtime.on("message.created", this.onMessageCreated);
       realtime.on("message.viewed", this.onMessageViewed);
       realtime.on("message.updated", this.onMessageUpdated);
+      realtime.on("message.deleted", this.onMessageDeleted);
       realtime.on("reconnected", this.onReconnected);
       realtime.on("conversation.updated", this.onConversationChanged);
       realtime.on("conversation.left", this.onConversationLeft);
@@ -134,6 +148,7 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
       realtime.off("message.created", this.onMessageCreated);
       realtime.off("message.viewed", this.onMessageViewed);
       realtime.off("message.updated", this.onMessageUpdated);
+      realtime.off("message.deleted", this.onMessageDeleted);
       realtime.off("reconnected", this.onReconnected);
       realtime.off("conversation.updated", this.onConversationChanged);
       realtime.off("conversation.left", this.onConversationLeft);
@@ -314,9 +329,20 @@ sap.ui.define(["../../model/formatter", "../../util/errors"], function (__format
       this.refreshQuotesOf(messageId);
     }
 
-    /** A citação de outras mensagens (ReplyTo/Text) também muda quando a original é editada. */
-    refreshQuotesOf(messageId) {
-      this.getBinding()?.getAllCurrentContexts().filter(context => context.getProperty("ReplyTo/ID") === messageId).forEach(context => void context.requestSideEffects(["ReplyTo/Text"], "$auto").catch(() => undefined));
+    /** Mensagem apagada (minha ou recebida): solta o que estava com ela e relê a linha e as citações que a mostram. */
+    async applyDeletion(messageId) {
+      this.controller.messageActions.forgetMessage(messageId);
+      this.controller.playback.releaseMessage(messageId);
+      this.controller.media.closeViewerOf(messageId);
+      this.controller.pdfViewer.closeOf(messageId);
+      this.controller.forward.closeFor(messageId);
+      this.refreshQuotesOf(messageId, DELETED_QUOTE_PATHS);
+      await this.findContext(messageId)?.requestSideEffects(DELETE_PATHS, "$auto").catch(() => undefined);
+    }
+
+    /** A citação de outras mensagens (ReplyTo/Text) também muda quando a original é editada ou apagada. */
+    refreshQuotesOf(messageId, paths = ["ReplyTo/Text"]) {
+      this.getBinding()?.getAllCurrentContexts().filter(context => context.getProperty("ReplyTo/ID") === messageId).forEach(context => void context.requestSideEffects(paths, "$auto").catch(() => undefined));
     }
     findContext(messageId) {
       return this.getBinding()?.getAllCurrentContexts().find(context => context.getProperty("ID") === messageId);

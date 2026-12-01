@@ -46,6 +46,12 @@ export interface MessageUpdatedPayload {
     MessageId: string;
 }
 
+/** Mensagem apagada para todos: todos os membros releem a bolha e as citações que a mostram. */
+export interface MessageDeletedPayload {
+    ConversationId: string;
+    MessageId: string;
+}
+
 /** Atividade de quem escreve: digitando, gravando áudio ou enviando mídia. */
 export type ChatActivity = "typing" | "recording" | "uploading";
 
@@ -70,6 +76,7 @@ export interface ServerEventMap {
     "message.created": MessageCreatedPayload;
     "message.viewed": MessageViewedPayload;
     "message.updated": MessageUpdatedPayload;
+    "message.deleted": MessageDeletedPayload;
     "conversation.read": ConversationReadPayload;
     "conversation.created": ConversationChangedPayload;
     "conversation.updated": ConversationChangedPayload;
@@ -108,6 +115,7 @@ export const SERVER_EVENT_TYPES: ReadonlyArray<keyof ServerEventMap> = [
     "message.created",
     "message.viewed",
     "message.updated",
+    "message.deleted",
     "conversation.read",
     "conversation.created",
     "conversation.updated",

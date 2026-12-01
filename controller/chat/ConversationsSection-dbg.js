@@ -1,4 +1,4 @@
-sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator", "../../util/ThemeManager", "../../util/pwa"], function (Filter, FilterOperator, __ThemeManager, ____util_pwa) {
+sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator", "../../util/ThemeManager", "../../util/pwa", "../../util/conversationFilter"], function (Filter, FilterOperator, __ThemeManager, ____util_pwa, ____util_conversationFilter) {
   "use strict";
 
   function _interopRequireDefault(obj) {
@@ -6,13 +6,13 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator", "../../util
   }
   const ThemeManager = _interopRequireDefault(__ThemeManager);
   const showUnreadCount = ____util_pwa["showUnreadCount"];
+  const conversationSearchFilter = ____util_conversationFilter["conversationSearchFilter"];
   const SEARCH_DEBOUNCE_MS = 250;
   const REFRESH_DEBOUNCE_MS = 300;
 
   /**
    * Lista das minhas participações (/Members com IsArchived eq false, ou true na visão "Arquivadas"),
    * busca pelo nome da conversa, menu do usuário e tema.
-   * Limitação: conversas Direct não têm Name, então a busca não encontra pelo nome da outra pessoa.
    */
   class ConversationsSection {
     searchTerm = "";
@@ -39,6 +39,7 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator", "../../util
       const realtime = this.controller.getRealtime();
       realtime.on("message.created", this.onRealtimeChange);
       realtime.on("message.updated", this.onRealtimeChange);
+      realtime.on("message.deleted", this.onRealtimeChange);
       realtime.on("conversation.read", this.onConversationRead);
       realtime.on("conversation.created", this.onRealtimeChange);
       realtime.on("conversation.updated", this.onRealtimeChange);
@@ -52,6 +53,7 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator", "../../util
       const realtime = this.controller.getRealtime();
       realtime.off("message.created", this.onRealtimeChange);
       realtime.off("message.updated", this.onRealtimeChange);
+      realtime.off("message.deleted", this.onRealtimeChange);
       realtime.off("conversation.read", this.onConversationRead);
       realtime.off("conversation.created", this.onRealtimeChange);
       realtime.off("conversation.updated", this.onRealtimeChange);
@@ -163,12 +165,7 @@ sap.ui.define(["sap/ui/model/Filter", "sap/ui/model/FilterOperator", "../../util
         value1: this.isShowingArchived()
       })];
       if (this.searchTerm) {
-        filters.push(new Filter({
-          path: "Conversation/Name",
-          operator: FilterOperator.Contains,
-          value1: this.searchTerm,
-          caseSensitive: false
-        }));
+        filters.push(conversationSearchFilter(this.searchTerm, this.controller.getMyId()));
       }
       return filters;
     }

@@ -17,6 +17,7 @@ sap.ui.define(["../../util/pdfjs", "../../util/download", "../../util/timeout"],
    */
   class PdfViewerSection {
     url = "";
+    messageId = "";
     ratio = 1.4142;
     pageCount = 0;
     session = 0;
@@ -32,9 +33,10 @@ sap.ui.define(["../../util/pdfjs", "../../util/download", "../../util/timeout"],
       this.close();
       this.dialog?.destroy();
     }
-    async open(url, fileName, downloadUrl) {
+    async open(url, fileName, downloadUrl, messageId) {
       const dialog = await this.getDialog();
       this.close();
+      this.messageId = messageId;
       this.url = new URL(url, window.location.href).href;
       this.patch({
         fileName,
@@ -54,6 +56,13 @@ sap.ui.define(["../../util/pdfjs", "../../util/download", "../../util/timeout"],
     onClose = () => {
       this.dialog?.close();
     };
+
+    /** Mensagem apagada que está aberta no PDF: fecha. */
+    closeOf(messageId) {
+      if (this.messageId === messageId) {
+        this.onClose();
+      }
+    }
     onDownload = () => {
       const model = this.dialog?.getModel("compose");
       downloadFile(model?.getProperty("/downloadUrl"), model?.getProperty("/fileName"));
@@ -246,6 +255,7 @@ sap.ui.define(["../../util/pdfjs", "../../util/download", "../../util/timeout"],
     /** Fecha tudo: cancela renderizações, desconecta o observer, destrói o documento e limpa as páginas. */
     close() {
       this.session += 1;
+      this.messageId = "";
       this.observer?.disconnect();
       this.observer = undefined;
       window.removeEventListener("resize", this.onResize);
