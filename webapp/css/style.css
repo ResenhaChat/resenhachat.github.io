@@ -863,6 +863,13 @@ body {
     font-style: italic;
 }
 
+.rsActivityIcon {
+    flex: none;
+    margin-right: 0.25rem;
+    font-size: 0.875rem;
+    color: inherit;
+}
+
 .rsDot {
     display: inline-block !important;
     width: 4px;

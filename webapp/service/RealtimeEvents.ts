@@ -40,9 +40,14 @@ export interface MessageViewedPayload {
     UserId: string;
 }
 
+/** Atividade de quem escreve: digitando, gravando áudio ou enviando mídia. */
+export type ChatActivity = "typing" | "recording" | "uploading";
+
 export interface TypingPayload {
     ConversationId: string;
     UserId: string;
+    /** Ausente em servidor antigo: o front trata como "typing". */
+    Activity?: ChatActivity;
 }
 
 /** Perfil ou foto de alguém mudou: quem mostra pessoas relê só o que exibe. */
@@ -80,7 +85,7 @@ export type RealtimeEventType = keyof RealtimeEventMap;
 
 /** cliente -> servidor */
 export interface ClientEventMap {
-    "typing": { ConversationId: string };
+    "typing": { ConversationId: string; Activity?: ChatActivity };
     "ping": EmptyPayload;
     "pong": EmptyPayload;
 }

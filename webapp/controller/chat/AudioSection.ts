@@ -4,6 +4,7 @@ import type { UiState } from "../../Component";
 import AudioRecorder, { MAX_RECORDING_SECONDS, MicrophoneError } from "../../util/audioRecorder";
 import type { AudioRecording } from "../../util/audioRecorder";
 import { isAbortError } from "../../util/errors";
+import type { ChatActivity } from "../../service/RealtimeEvents";
 
 type RecorderState = UiState["recorder"];
 
@@ -69,6 +70,7 @@ export default class AudioSection {
         }
 
         this.setRecorder({ starting: false, live: true });
+        this.announce("recording");
         this.stopTicker();
         this.ticker = window.setInterval(this.tick, TICK_MS);
     };
@@ -90,6 +92,7 @@ export default class AudioSection {
 
         this.uploadAbort = abort;
         this.setRecorder({ live: false, uploading: true, progress: 0 });
+        this.announce("uploading");
 
         try {
             await this.upload(recording, abort.signal);
@@ -121,6 +124,7 @@ export default class AudioSection {
         const seconds = this.recorder.elapsedSeconds();
 
         this.setRecorder({ seconds });
+        this.announce("recording");
 
         if (seconds >= MAX_RECORDING_SECONDS) {
             this.controller.showToast("audioTooLong");
@@ -160,7 +164,7 @@ export default class AudioSection {
             mimeType: recording.mimeType,
             size: recording.blob.size,
             durationSeconds: recording.durationSeconds
-        }, (fraction) => this.setRecorder({ progress: Math.round(fraction * 100) }), signal);
+        }, (fraction) => this.reportUploadProgress(fraction), signal);
 
         await media.sendUploaded(conversationId, uploadId, { caption: "", viewOnce }, signal);
     }
@@ -170,6 +174,16 @@ export default class AudioSection {
         this.pending = null;
         this.setRecorder({ ...IDLE });
         (this.controller.byId("composerInput") as TextArea | undefined)?.focus();
+    }
+
+    /** Avisa a conversa da gravação; o throttle do RealtimeService limita a frequência. */
+    private announce(activity: ChatActivity): void {
+        this.controller.getRealtime().sendActivity(this.recordingConversationId, activity);
+    }
+
+    private reportUploadProgress(fraction: number): void {
+        this.setRecorder({ progress: Math.round(fraction * 100) });
+        this.announce("uploading");
     }
 
     private stopTicker(): void {

@@ -10,7 +10,7 @@ import type Context from "sap/ui/model/odata/v4/Context";
 import type Chat from "../Chat.controller";
 import formatter from "../../model/formatter";
 import { isNotFound, isUnauthorized } from "../../util/errors";
-import type { ConversationChangedPayload, ConversationLeftPayload, MessageCreatedPayload, MessageViewedPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
+import type { ChatActivity, ConversationChangedPayload, ConversationLeftPayload, MessageCreatedPayload, MessageViewedPayload, UserUpdatedPayload } from "../../service/RealtimeEvents";
 
 interface MessageRow {
     ID: string;
@@ -67,7 +67,7 @@ export default class MessagesSection {
         }
 
         if (payload.SenderId) {
-            this.controller.getPresence().clearTyping(payload.ConversationId, payload.SenderId);
+            this.controller.getPresence().clearActivity(payload.ConversationId, payload.SenderId);
         }
 
         if (payload.ConversationId !== this.conversationId || payload.SenderId === this.controller.getMyId()) {
@@ -457,11 +457,13 @@ export default class MessagesSection {
         }
 
         const presence = this.controller.getPresence();
-        const typingIds = presence.getTypingUserIds(id);
+        const activities = presence.getActivities(id);
+        const dominant = formatter.dominantActivity(activities);
         const ui = this.controller.getUiModel();
 
-        if (typingIds.length) {
-            const label = await this.typingLabel(typingIds);
+        if (dominant) {
+            const userIds = Object.keys(activities).filter((userId) => activities[userId] === dominant);
+            const label = await this.activityLabel(dominant, userIds);
 
             if (id === this.conversationId) {
                 ui.setProperty("/typingLabel", label);
@@ -550,14 +552,16 @@ export default class MessagesSection {
         }
     }
 
-    private async typingLabel(userIds: string[]): Promise<string> {
+    /** Chaves por atividade no formato <atividade>One, <atividade>Two e <atividade>Many. */
+    private async activityLabel(activity: ChatActivity, userIds: string[]): Promise<string> {
         if (userIds.length > 2) {
-            return this.controller.getText("typingMany");
+            return this.controller.getText(`${activity}Many`);
         }
 
         const names = await Promise.all(userIds.map((userId) => this.resolveName(userId)));
+        const size = names.length === 1 ? "One" : "Two";
 
-        return this.controller.getText(names.length === 1 ? "typingOne" : "typingTwo", names);
+        return this.controller.getText(`${activity}${size}`, names);
     }
 
     private async resolveName(userId: string): Promise<string> {
