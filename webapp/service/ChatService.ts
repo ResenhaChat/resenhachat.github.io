@@ -24,6 +24,22 @@ export interface NotifiableMessage {
     Conversation: { Name: string | null; Kind: string | null } | null;
 }
 
+/** Um destinatário da mensagem: quando leu e quando recebeu (null enquanto não aconteceu). */
+export interface MessageReceiptItem {
+    User_ID: string;
+    DisplayName: string | null;
+    ReadAt: string | null;
+    DeliveredAt: string | null;
+}
+
+/** Função MessageReceipts: só o remetente; em canal Items vem vazio e valem só as contagens. */
+export interface MessageReceipts {
+    Total: number;
+    ReadCount: number;
+    DeliveredCount: number;
+    Items: MessageReceiptItem[];
+}
+
 export interface MySettingsFlags {
     NotificationsEnabled: boolean | null;
     NotificationSound: boolean | null;
@@ -117,6 +133,16 @@ export default class ChatService {
     /** Apaga para todos (remetente, dono ou admin): texto e anexo somem para todos os membros. */
     public async deleteMessage(Message_ID: string): Promise<void> {
         await this.invoke("DeleteMessage", { Message_ID });
+    }
+
+    /** Reação própria da mensagem: emoji vazio remove. Uma reação por pessoa, o servidor troca a anterior. */
+    public async setReaction(Message_ID: string, Emoji: string): Promise<void> {
+        await this.invoke("SetReaction", { Message_ID, Emoji });
+    }
+
+    /** Leitura e entrega dos destinatários de uma mensagem minha (função, sem entidade para ligar na lista). */
+    public async findReceipts(messageId: string): Promise<MessageReceipts> {
+        return this.invokeWithResult<MessageReceipts>("MessageReceipts", { Message_ID: messageId });
     }
 
     /** Copia a mensagem para as conversas escolhidas (1 a 5); devolve quantas foram criadas. */

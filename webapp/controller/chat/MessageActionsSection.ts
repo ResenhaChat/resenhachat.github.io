@@ -57,6 +57,9 @@ export default class MessageActionsSection {
 
     private flashedItem?: CustomListItem;
 
+    /** Controle que ancorou o último menu: a barra de reações abre no mesmo lugar. */
+    private menuAnchor?: Control;
+
     public constructor(private readonly controller: Chat) { }
 
     public init(): void {
@@ -92,6 +95,20 @@ export default class MessageActionsSection {
 
     public onForward = (event: MenuItem$PressEvent): void => {
         void this.controller.forward.open(this.contextOf(event).getProperty("ID") as string);
+    };
+
+    public onReact = (event: MenuItem$PressEvent): void => {
+        if (this.menuAnchor) {
+            this.controller.reactions.openFromMenu(this.menuAnchor, this.contextOf(event));
+        }
+    };
+
+    public onInfo = (event: MenuItem$PressEvent): void => {
+        void this.controller.info.open(this.contextOf(event), true);
+    };
+
+    public onReactions = (event: MenuItem$PressEvent): void => {
+        void this.controller.info.open(this.contextOf(event), false);
     };
 
     public onDelete = (event: MenuItem$PressEvent): void => {
@@ -152,11 +169,13 @@ export default class MessageActionsSection {
     /** Marca a citação da bolha como controle de teclado: a view não aceita tabindex nem role. */
     public markQuote(item: CustomListItem): void {
         const quote = item.getDomRef()?.querySelector(QUOTE_SELECTOR);
+        const context = item.getBindingContext() as Context | null;
 
         if (quote) {
             quote.setAttribute("tabindex", "0");
             quote.setAttribute("role", "button");
             quote.setAttribute("aria-label", this.controller.getText("goToQuoted"));
+            quote.setAttribute("data-rs-accent", formatter.quoteAccent(context?.getProperty("ReplyTo/ID") as string | null, context?.getProperty("ReplyTo/Sender/ID") as string | null));
         }
     }
 
@@ -325,6 +344,7 @@ export default class MessageActionsSection {
             return;
         }
 
+        this.menuAnchor = anchor;
         menu.openBy(anchor);
     }
 
@@ -345,7 +365,42 @@ export default class MessageActionsSection {
             return this.offersDelete(context);
         }
 
+        if (item === this.controller.byId("messageMenuReact")) {
+            return this.offersReact(context);
+        }
+
+        if (item === this.controller.byId("messageMenuInfo")) {
+            return this.offersInfo(context);
+        }
+
+        if (item === this.controller.byId("messageMenuReactions")) {
+            return this.offersReactions(context);
+        }
+
         return this.offersCopy(context);
+    }
+
+    /** Reagir vale para qualquer mensagem viva (não aviso do sistema nem apagada). */
+    private offersReact(context: Context): boolean {
+        return this.isLive(context);
+    }
+
+    /** Informações da minha mensagem: leitura e reações. */
+    private offersInfo(context: Context): boolean {
+        return this.isLive(context) && this.isMine(context);
+    }
+
+    /** Reações de outra pessoa só aparecem quando há alguma reação para ver. */
+    private offersReactions(context: Context): boolean {
+        return this.isLive(context) && !this.isMine(context) && ((context.getObject("ReactionCounts") as unknown[] | undefined)?.length ?? 0) > 0;
+    }
+
+    private isLive(context: Context): boolean {
+        return formatter.isReplyable(context.getProperty("Kind") as string, context.getProperty("DeletedAt") as string | null);
+    }
+
+    private isMine(context: Context): boolean {
+        return context.getProperty("Sender/ID") === this.controller.getMyId();
     }
 
     private offersReply(context: Context): boolean {

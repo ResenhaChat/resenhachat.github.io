@@ -53,6 +53,7 @@ const INVITE_STATUS_KEYS: Record<string, string> = {
     Revoked: "inviteStatusRevoked",
     Exhausted: "inviteStatusExhausted"
 };
+const RECEIPT_KEYS: Record<string, string> = { Sent: "tickSent", Delivered: "tickDelivered", Read: "tickRead" };
 const HTML_ESCAPES: Record<string, string> = {
     "&": "&amp;",
     "<": "&lt;",
@@ -249,10 +250,6 @@ const formatter = {
         return !!userId && !!online?.[userId];
     },
 
-    isMine(senderId: string | null | undefined, myId: string | null | undefined): string {
-        return String(!!senderId && senderId === myId);
-    },
-
     /** Atividade dominante de quem está na conversa (gravando > enviando > digitando), ou undefined se ninguém faz nada. */
     dominantActivity(activities: Record<string, ChatActivity> | undefined): ChatActivity | undefined {
         const present = new Set(Object.values(activities ?? {}));
@@ -421,11 +418,6 @@ const formatter = {
 
     isForwardedLabel(isForwarded: boolean | undefined, deletedAt: DateLike): boolean {
         return !!isForwarded && !toDate(deletedAt);
-    },
-
-    /** Atributo da bolha (CSS): "true" quando a mensagem foi apagada para todos. */
-    deletedFlag(deletedAt: DateLike): string {
-        return String(!!toDate(deletedAt));
     },
 
     firstName(name: string | null | undefined): string {
@@ -875,6 +867,33 @@ const formatter = {
     /** Foto do grupo ou canal: só dono e admin, em conversa que não é Direct. */
     canEditGroupPhoto(role: string | null | undefined, kind: string | null | undefined): boolean {
         return formatter.isManager(role) && formatter.isGroupLike(kind);
+    },
+
+    /** Tique da minha mensagem: ✓ enviada, ✓✓ entregue ou lida. Vazio quando o servidor não manda ReceiptStatus. */
+    receiptGlyph(status: string | null | undefined): string {
+        if (status === "Sent") {
+            return "✓";
+        }
+
+        return status === "Delivered" || status === "Read" ? "✓✓" : "";
+    },
+
+    hasReceipt(status: string | null | undefined): boolean {
+        return !!formatter.receiptGlyph(status);
+    },
+
+    receiptTooltip(status: string | null | undefined): string {
+        return formatter.receiptGlyph(status) ? getText(RECEIPT_KEYS[status ?? ""] ?? "tickSent") : "";
+    },
+
+    /** Lista de emojis vazia mostra a mensagem de busca sem resultado. */
+    isEmptyList(items: unknown[] | null | undefined): boolean {
+        return !items?.length;
+    },
+
+    /** Grupo de Informações só aparece quando tem alguém. */
+    hasItems(items: unknown[] | null | undefined): boolean {
+        return !!items?.length;
     }
 
 };

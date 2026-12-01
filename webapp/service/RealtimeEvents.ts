@@ -52,6 +52,19 @@ export interface MessageDeletedPayload {
     MessageId: string;
 }
 
+/** Mensagem recebeu ou trocou uma reação: quem tem a bolha aberta relê MyReaction e ReactionCounts dela. */
+export interface MessageReactedPayload {
+    ConversationId: string;
+    MessageId: string;
+}
+
+/** Destinatários receberam mensagens até LastDeliveredAt: chega só aos remetentes cujos tiques mudam (UserIds = quem recebeu). */
+export interface ConversationDeliveredPayload {
+    ConversationId: string;
+    UserIds: string[];
+    LastDeliveredAt: string;
+}
+
 /** Atividade de quem escreve: digitando, gravando áudio ou enviando mídia. */
 export type ChatActivity = "typing" | "recording" | "uploading";
 
@@ -77,7 +90,9 @@ export interface ServerEventMap {
     "message.viewed": MessageViewedPayload;
     "message.updated": MessageUpdatedPayload;
     "message.deleted": MessageDeletedPayload;
+    "message.reacted": MessageReactedPayload;
     "conversation.read": ConversationReadPayload;
+    "conversation.delivered": ConversationDeliveredPayload;
     "conversation.created": ConversationChangedPayload;
     "conversation.updated": ConversationChangedPayload;
     "conversation.left": ConversationLeftPayload;
@@ -116,7 +131,9 @@ export const SERVER_EVENT_TYPES: ReadonlyArray<keyof ServerEventMap> = [
     "message.viewed",
     "message.updated",
     "message.deleted",
+    "message.reacted",
     "conversation.read",
+    "conversation.delivered",
     "conversation.created",
     "conversation.updated",
     "conversation.left",

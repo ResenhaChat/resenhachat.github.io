@@ -25,6 +25,7 @@ html:root {
     --rs-badge-bg: #0857C9;
     --rs-shadow: 0 8px 24px rgba(20, 22, 28, .08);
     --rs-bubble-other: #FFFFFF;
+    --rs-bubble-mine: linear-gradient(135deg, #0857C9 0%, #0A6CF5 100%);
     --rs-pal-1: var(--rs-brand);
     --rs-pal-2: var(--rs-brand-2);
     --rs-pal-3: #14B8A6;
@@ -51,6 +52,7 @@ html.rsDark:root {
     --rs-border: rgba(255, 255, 255, .07);
     --rs-shadow: 0 8px 24px rgba(0, 0, 0, .45);
     --rs-bubble-other: #1E222B;
+    --rs-bubble-mine: linear-gradient(135deg, #1F5FD1 0%, #2A6FE6 100%);
 }
 
 html:root {
@@ -1076,7 +1078,7 @@ body {
 }
 
 .rsMsgItem[data-rs-mine="true"] .rsBubble {
-    background: var(--rs-gradient);
+    background: var(--rs-bubble-mine);
     color: var(--rs-on-brand);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--rs-brand) 25%, transparent);
 }
@@ -3198,4 +3200,373 @@ body {
     flex: none;
     font-size: 0.875rem;
     color: inherit;
+}
+
+/* ---------- Fase 4 — reações, ticks e informações ---------- */
+:root {
+    --rs-tick: var(--rs-on-brand);
+    --rs-tick-read: var(--rs-badge-bg);
+    --rs-tick-read-bg: var(--rs-on-brand);
+}
+
+.rsReactions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    padding-left: 2.5rem;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.rsReactions:empty {
+    display: none;
+}
+
+.rsMsgItem[data-rs-mine="true"] .rsReactions {
+    justify-content: flex-end;
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.sapMBtn.rsChip {
+    min-width: 0;
+    height: auto;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--rs-border);
+    border-radius: 999px;
+    background: var(--rs-surface-2);
+    color: var(--rs-text);
+    box-shadow: none;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+
+@media (pointer: coarse) {
+    .sapMBtn.rsChip {
+        min-height: 2.5rem;
+        padding: 0 0.75rem;
+    }
+}
+
+.sapMBtn.rsChip[aria-pressed="true"] {
+    border-color: var(--rs-brand);
+    background: color-mix(in srgb, var(--rs-brand) 16%, var(--rs-surface-2));
+    color: var(--rs-text);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--rs-brand);
+}
+
+.sapMBtn.rsChip .sapMBtnInner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+}
+
+.sapMBtn.rsChip .sapMBtnContent {
+    padding: 0;
+}
+
+.rsMsgReactBtn.sapMBtn {
+    flex: none;
+    align-self: center;
+    width: 2rem;
+    min-width: 2rem;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+.rsMsgItem:hover .rsMsgReactBtn.sapMBtn,
+.rsMsgItem:focus-within .rsMsgReactBtn.sapMBtn,
+.rsMsgReactBtn.sapMBtn:focus-visible {
+    opacity: 1;
+}
+
+/* Sem hover o botão fica visível, como o de menu (o toque longo continua abrindo a barra de reações) */
+@media (hover: none) {
+    .rsMsgReactBtn.sapMBtn {
+        opacity: .6;
+    }
+}
+
+.rsReactionBar .rsQuickRow {
+    flex-wrap: nowrap;
+    gap: 0.125rem;
+    padding: 0.25rem;
+}
+
+.rsReactionBar .rsQuickRow > * {
+    display: flex;
+    flex: none;
+}
+
+.sapMBtn.rsQuickBtn,
+.sapMBtn.rsEmojiCell {
+    min-width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border-radius: 999px;
+    font-size: 1.375rem;
+    line-height: 1;
+}
+
+.sapMBtn.rsQuickBtn .sapMBtnInner,
+.sapMBtn.rsEmojiCell .sapMBtnInner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    box-shadow: none;
+}
+
+.sapMBtn.rsQuickBtn .sapMBtnContent,
+.sapMBtn.rsEmojiCell .sapMBtnContent {
+    padding: 0;
+}
+
+.sapMBtn.rsQuickBtn[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--rs-brand) 22%, var(--rs-surface));
+    box-shadow: inset 0 0 0 2px var(--rs-brand);
+}
+
+@media (pointer: coarse) {
+    .sapMBtn.rsQuickBtn,
+    .sapMBtn.rsEmojiCell {
+        min-width: 2.75rem;
+        height: 2.75rem;
+    }
+}
+
+.rsEmojiPicker .sapMPopoverCont {
+    padding: 0;
+}
+
+.rsEmojiPicker .sapMPopoverScroll {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-height: inherit;
+}
+
+/* A grade encolhe quando o espaço acima da bolha é pouco: só ela rola, nunca o popover inteiro */
+.rsEmojiBody {
+    box-sizing: border-box;
+    width: 100%;
+    max-height: inherit;
+    gap: 0.5rem;
+    padding: 0.75rem;
+}
+
+.rsEmojiBody > * {
+    flex: none;
+}
+
+.rsEmojiBody > .rsEmojiScroll {
+    flex: 0 1 auto;
+    min-height: 6rem;
+    overflow-x: hidden;
+}
+
+.rsEmojiTabs {
+    width: 100%;
+}
+
+.rsEmojiTabs .sapMSegB {
+    display: flex;
+    width: 100%;
+    max-width: none;
+}
+
+.rsEmojiTabs .sapMSegBBtn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+    font-size: 1.125rem;
+    line-height: 2rem;
+}
+
+.rsEmojiTabs .sapMSegB .sapMSegBBtn .sapMSegBBtnInner {
+    padding: 0;
+    font-size: 1.125rem;
+    text-align: center;
+    text-overflow: clip;
+}
+
+@media (pointer: coarse) {
+    .rsEmojiTabs .sapMSegBBtn {
+        line-height: 2.5rem;
+    }
+}
+
+.rsEmojiGrid.sapMFlexBox {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
+    gap: 0.125rem;
+    width: 100%;
+}
+
+.rsEmojiGrid > .sapMFlexItem {
+    display: flex;
+    justify-content: center;
+    min-width: 0;
+}
+
+@media (pointer: coarse) {
+    .rsEmojiGrid.sapMFlexBox {
+        grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+    }
+}
+
+/* Celular: a barra de reações vira folha inferior (o Dialog stretch do UI5 grava top/left inline, daí o !important) */
+@media (max-width: 599px) {
+    .rsReactionBar.sapMDialog {
+        top: auto !important;
+        bottom: 0;
+        height: auto !important;
+        border-radius: var(--rs-radius-lg) var(--rs-radius-lg) 0 0;
+    }
+
+    .rsReactionBar .sapMDialogScroll,
+    .rsReactionBar .sapMDialogScrollCont {
+        height: auto !important;
+    }
+
+    .rsReactionBar .rsQuickRow {
+        justify-content: space-around;
+        padding: 0.75rem 0.5rem 1rem;
+    }
+}
+
+/* Celular: o seletor ocupa a altura da tela e só a grade rola */
+@media (max-width: 599px) {
+    .rsEmojiPicker.sapMDialog {
+        width: 100vw;
+        height: 100dvh;
+        max-width: none;
+        max-height: none;
+        border-radius: 0;
+    }
+
+    .rsEmojiPicker .sapMDialogScroll,
+    .rsEmojiPicker .sapMDialogScrollCont {
+        height: 100%;
+    }
+
+    .rsEmojiBody {
+        height: 100%;
+        max-height: none;
+    }
+
+    .rsEmojiBody > .rsEmojiScroll {
+        flex: 1 1 0;
+        min-height: 0;
+    }
+}
+
+.sapMBtn.rsQuickBtn:focus-visible,
+.sapMBtn.rsEmojiCell:focus-visible,
+.sapMBtn.rsChip:focus-visible {
+    box-shadow: var(--rs-focus-ring);
+}
+
+.rsMsgItem[data-rs-mine="true"] .rsMeta {
+    opacity: 1;
+}
+
+.rsMsgItem[data-rs-mine="true"] .rsMeta .rsTime,
+.rsMsgItem[data-rs-mine="true"] .rsMeta .rsEdited {
+    opacity: 0.7;
+}
+
+.rsMsgItem[data-rs-mine="true"] .sapMText.rsTick {
+    color: var(--rs-tick);
+    font-size: 0.75rem;
+    letter-spacing: -0.05em;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+/* Lida: selo preenchido (fundo claro, tick na cor da marca) - distingue de "Entregue" sem depender só de cor */
+.rsMsgItem[data-rs-mine="true"] .sapMText.rsTick[data-rs-receipt="Read"] {
+    padding: 0.0625rem 0.3125rem;
+    border-radius: 999px;
+    background: var(--rs-tick-read-bg);
+    color: var(--rs-tick-read);
+    font-weight: 800;
+}
+
+.rsInfoBlock {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-bottom: 0.75rem;
+}
+
+.rsInfoDialog .rsPeopleList .sapMSLI {
+    padding-inline: 0;
+    background: transparent;
+}
+
+.rsInfoDialog .rsPeopleList .sapMSLITitleOnly,
+.rsInfoDialog .rsPeopleList .sapMSLITitle {
+    font-weight: 600;
+    color: var(--rs-text);
+}
+
+.rsInfoDialog .rsPeopleList .sapMSLIInfo {
+    margin-left: auto;
+    padding-left: 1rem;
+    color: var(--rs-text-2);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.rsInfoDialog .rsPeopleList .sapMSLIInfo .sapMObjStatus,
+.rsInfoDialog .rsPeopleList .sapMSLIInfo .sapMObjStatusText {
+    color: var(--rs-text-2);
+    font-weight: 400;
+}
+
+.rsInfoDialog .rsPeopleList .sapMCLI {
+    padding-inline: 0;
+    background: transparent;
+}
+
+.rsInfoDialog .rsReactionItem .rsForwardRow {
+    width: 100%;
+}
+
+.sapMText.rsReactionEmoji {
+    margin-left: auto;
+    font-size: 1.125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rsMsgReactBtn.sapMBtn {
+        transition: none;
+    }
+}
+
+.rsInfoGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
 }
