@@ -139,6 +139,8 @@
                                         <Text class="rsDot" />
                                         <Text class="rsDot" />
                                     </HBox>
+                                    <Text class="rsMentionBadge" text="@" tooltip="{i18n>mentioned}"
+                                        visible="{path: 'UnreadMentionCount', targetType: 'any', formatter: '.formatter.hasMention'}" />
                                     <Text class="rsBadge" text="{path: 'UnreadCount', targetType: 'any', formatter: '.formatter.unreadBadge'}"
                                         tooltip="{path: 'UnreadCount', targetType: 'any', formatter: '.formatter.unreadTooltip'}"
                                         visible="{path: 'UnreadCount', targetType: 'any', formatter: '.formatter.hasUnread'}" />
@@ -149,6 +151,33 @@
                         </HBox>
                     </CustomListItem>
                 </List>
+                <VBox id="globalSearchPanel" class="rsGlobalSearch" renderType="Bare"
+                    visible="{path: 'ui>/globalSearch/term', formatter: '.formatter.isSearchable'}">
+                    <Text text="{i18n>searchMessagesSection}" class="rsSectionLabel" />
+                    <List id="globalSearchList" showSeparators="All" class="rsSearchResults" growing="true" growingThreshold="20"
+                        noDataText="{i18n>searchNoResults}" itemPress=".globalSearch.onResultPress"
+                        items="{
+                            path: '/Messages',
+                            suspended: true,
+                            parameters: {
+                                $select: 'ID,Text,createdAt,Conversation_ID,ConversationTitle',
+                                $expand: 'Sender($select=DisplayName)',
+                                $orderby: 'createdAt desc,ID desc'
+                            }
+                        }">
+                        <CustomListItem type="Active" class="rsSearchItem">
+                            <VBox renderType="Bare">
+                                <HBox renderType="Bare" justifyContent="SpaceBetween">
+                                    <Text text="{ConversationTitle}" maxLines="1" class="rsSearchTitle" />
+                                    <Text class="rsSearchDate" text="{path: 'createdAt', targetType: 'any', formatter: '.formatter.dateTime'}" />
+                                </HBox>
+                                <Text text="{Sender/DisplayName}" maxLines="1" class="rsSearchSender" />
+                                <FormattedText class="rsSearchSnippet"
+                                    htmlText="{parts: [{path: 'Text', targetType: 'any'}, {path: 'ui>/globalSearch/term'}], formatter: '.formatter.searchSnippetHtml'}" />
+                            </VBox>
+                        </CustomListItem>
+                    </List>
+                </VBox>
             </ScrollContainer>
         </VBox>
 
@@ -206,9 +235,45 @@
                             </HBox>
                         </VBox>
                     </HBox>
+                    <Button id="searchButton" icon="sap-icon://search" type="Transparent" tooltip="{i18n>searchInConversation}"
+                        class="rsRoundBtn" press=".search.onOpen" />
                     <Button id="detailsButton" icon="sap-icon://hint" type="Transparent" tooltip="{i18n>detailsTooltip}"
                         class="rsRoundBtn" press=".details.onOpen" />
                 </HBox>
+
+                <VBox id="conversationSearchBar" class="rsSearchBar" renderType="Bare" visible="{ui>/search/open}">
+                    <HBox class="rsSearchRow" renderType="Bare" alignItems="Center">
+                        <SearchField id="conversationSearchField" class="rsSearchField" width="100%" placeholder="{i18n>searchInConversation}"
+                            liveChange=".search.onSearchChange" />
+                        <Button id="searchCloseButton" class="rsRoundBtn" type="Transparent" icon="sap-icon://decline"
+                            tooltip="{i18n>closeSearch}" press=".search.onClose" />
+                    </HBox>
+                    <Text class="rsHint" text="{i18n>searchMin}"
+                        visible="{path: 'ui>/search/term', formatter: '.formatter.isShortSearch'}" />
+                    <List id="conversationSearchList" showSeparators="All" class="rsSearchResults" growing="true" growingThreshold="30"
+                        noDataText="{i18n>searchNoResults}" itemPress=".search.onResultPress"
+                        visible="{path: 'ui>/search/term', formatter: '.formatter.isSearchable'}"
+                        items="{
+                            path: '/Messages',
+                            suspended: true,
+                            parameters: {
+                                $select: 'ID,Text,createdAt',
+                                $expand: 'Sender($select=DisplayName)',
+                                $orderby: 'createdAt desc,ID desc'
+                            }
+                        }">
+                        <CustomListItem type="Active" class="rsSearchItem">
+                            <VBox renderType="Bare">
+                                <HBox renderType="Bare" justifyContent="SpaceBetween">
+                                    <Text text="{Sender/DisplayName}" maxLines="1" class="rsSearchSender" />
+                                    <Text class="rsSearchDate" text="{path: 'createdAt', targetType: 'any', formatter: '.formatter.dateTime'}" />
+                                </HBox>
+                                <FormattedText class="rsSearchSnippet"
+                                    htmlText="{parts: [{path: 'Text', targetType: 'any'}, {path: 'ui>/search/term'}], formatter: '.formatter.searchSnippetHtml'}" />
+                            </VBox>
+                        </CustomListItem>
+                    </List>
+                </VBox>
 
                 <ScrollContainer id="messageScroll" vertical="true" height="auto" class="rsScroll rsMessageScroll">
                     <List id="messageList" showSeparators="None" backgroundDesign="Transparent" growing="true"
@@ -219,8 +284,8 @@
                             path: 'Messages',
                             parameters: {
                                 $$ownRequest: true,
-                                $select: 'CanEdit,CanDelete,MyReaction,ReceiptStatus',
-                                $orderby: 'createdAt desc',
+                                $select: 'CanEdit,CanDelete,MyReaction,ReceiptStatus,MentionsMe',
+                                $orderby: 'createdAt desc,ID desc',
                                 $expand: 'Sender($select=ID,DisplayName,Username,AvatarMimeType,AvatarVersion),Attachment($select=ID,Kind,MimeType,FileName,Size,Width,Height,DurationSeconds,ThumbnailMimeType),Conversation($select=Kind),ReactionCounts($orderby=Count desc,Emoji)'
                             },
                             events: { dataReceived: '.onDataReceived' }
@@ -229,6 +294,8 @@
                             <customData>
                                 <core:CustomData key="rs-mine" writeToDom="true"
                                     value="{= ${Sender/ID} &amp;&amp; ${Sender/ID} === ${session>/user/ID} ? 'true' : 'false' }" />
+                                <core:CustomData key="rs-mention" writeToDom="true"
+                                    value="{= ${MentionsMe} ? 'true' : 'false' }" />
                                 <core:CustomData key="rs-deleted" writeToDom="true"
                                     value="{= ${DeletedAt} ? 'true' : 'false' }" />
                             </customData>
@@ -361,6 +428,11 @@
                         </CustomListItem>
                     </List>
                 </ScrollContainer>
+
+                <VBox class="rsScrollEndWrap" renderType="Bare">
+                    <Button id="scrollEndButton" class="rsScrollEndBtn" type="Emphasized" icon="sap-icon://navigation-down-arrow"
+                        tooltip="{i18n>scrollToEnd}" visible="{ui>/showScrollEnd}" press=".messages.onScrollToEnd" />
+                </VBox>
 
                 <HBox id="replyBar" class="rsComposerBar rsReplyBar" renderType="Bare" alignItems="Center"
                     visible="{= !!${ui>/reply} }">

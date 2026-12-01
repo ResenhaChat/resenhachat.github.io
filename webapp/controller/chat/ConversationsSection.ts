@@ -157,6 +157,7 @@ export default class ConversationsSection {
         window.clearTimeout(this.searchTimer);
         this.searchTimer = window.setTimeout(() => {
             this.searchTerm = query;
+            this.controller.globalSearch.onTermChange(query);
             this.applyFilter();
         }, SEARCH_DEBOUNCE_MS);
     };

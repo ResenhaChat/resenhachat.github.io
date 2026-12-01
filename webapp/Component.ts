@@ -32,6 +32,12 @@ export interface EditingState {
     draftBeforeEdit: string;
 }
 
+/** Alvo de um pulo pedido antes da conversa abrir (busca global). */
+export interface JumpTarget {
+    conversationId: string;
+    messageId: string;
+}
+
 export interface UiState {
     mobileView: "list" | "chat";
     darkMode: boolean;
@@ -58,6 +64,11 @@ export interface UiState {
         seconds: number;
         viewOnce: boolean;
     };
+    search: { open: boolean; term: string };
+    globalSearch: { term: string };
+    mentionAllVisible: boolean;
+    showScrollEnd: boolean;
+    jumpTarget: JumpTarget | null;
     login: {
         mode: "login" | "register";
         login: string;
@@ -213,6 +224,11 @@ export default class Component extends UIComponent {
             reply: null,
             editing: null,
             recorder: { active: false, starting: false, live: false, uploading: false, progress: 0, seconds: 0, viewOnce: false },
+            search: { open: false, term: "" },
+            globalSearch: { term: "" },
+            mentionAllVisible: false,
+            showScrollEnd: false,
+            jumpTarget: null,
             login: { mode: "login", login: "", password: "", email: "", username: "", displayName: "", error: "" }
         };
 

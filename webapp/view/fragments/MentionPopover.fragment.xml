@@ -1,0 +1,38 @@
+<core:FragmentDefinition
+    xmlns="sap.m"
+    xmlns:core="sap.ui.core"
+>
+    <Popover id="mentionPopover" placement="Top" showHeader="false" contentWidth="18rem" horizontalScrolling="false"
+        class="rsMentionPopover">
+        <core:InvisibleText id="mentionLabel" text="{i18n>mentionListLabel}" />
+        <VBox class="rsMentionBody" renderType="Bare">
+            <List id="mentionAllList" showSeparators="None" visible="{ui>/mentionAllVisible}" ariaLabelledBy="mentionLabel">
+                <CustomListItem id="mentionAllItem" type="Active" class="rsMentionItem" press=".onPickAll">
+                    <HBox class="rsMentionRow" renderType="Bare" alignItems="Center">
+                        <core:Icon src="sap-icon://group" decorative="true" class="rsMentionAllIcon" />
+                        <VBox renderType="Bare">
+                            <Text text="@{i18n>mentionAll}" class="rsMentionName" />
+                            <Text text="{i18n>mentionAllHint}" class="rsMentionHint" maxLines="1" />
+                        </VBox>
+                    </HBox>
+                </CustomListItem>
+            </List>
+            <List id="mentionList" showSeparators="None" growing="true" growingThreshold="20" growingScrollToLoad="true"
+                noDataText="{i18n>mentionNoOne}" class="rsMentionList" updateFinished=".onMembersUpdated" ariaLabelledBy="mentionLabel"
+                items="{path: '/Members', suspended: true, parameters: {$expand: 'User($select=ID,DisplayName,Username,AvatarMimeType,AvatarVersion)'}}">
+                <CustomListItem type="Active" class="rsMentionItem" press=".onPickMember">
+                    <HBox class="rsMentionRow" renderType="Bare" alignItems="Center">
+                        <Avatar displaySize="XS"
+                            src="{parts: [{path: 'User/ID', targetType: 'any'}, {path: 'User/AvatarMimeType', targetType: 'any'}, {path: 'User/AvatarVersion', targetType: 'any'}, {path: 'session>/mediaToken'}], formatter: '.formatter.personAvatarSrc'}"
+                            initials="{path: 'User/DisplayName', targetType: 'any', formatter: '.formatter.initials'}"
+                            backgroundColor="{path: 'User/ID', targetType: 'any', formatter: '.formatter.accent'}" />
+                        <VBox class="rsMentionText" renderType="Bare">
+                            <Text text="{User/DisplayName}" maxLines="1" class="rsMentionName" />
+                            <Text text="@{User/Username}" maxLines="1" class="rsMentionHint" />
+                        </VBox>
+                    </HBox>
+                </CustomListItem>
+            </List>
+        </VBox>
+    </Popover>
+</core:FragmentDefinition>

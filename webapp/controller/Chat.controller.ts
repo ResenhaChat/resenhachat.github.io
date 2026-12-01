@@ -27,6 +27,9 @@ import MessageActionsSection from "./chat/MessageActionsSection";
 import ForwardSection from "./chat/ForwardSection";
 import ReactionsSection from "./chat/ReactionsSection";
 import MessageInfoSection from "./chat/MessageInfoSection";
+import MentionSection from "./chat/MentionSection";
+import ConversationSearchSection from "./chat/ConversationSearchSection";
+import GlobalSearchSection from "./chat/GlobalSearchSection";
 import { isUnauthorized } from "../util/errors";
 
 const MOBILE_LIST = "list";
@@ -84,6 +87,12 @@ export default class Chat extends BaseController {
 
     public readonly info = new MessageInfoSection(this);
 
+    public readonly mention = new MentionSection(this);
+
+    public readonly search = new ConversationSearchSection(this);
+
+    public readonly globalSearch = new GlobalSearchSection(this);
+
     private lastUnauthorizedRetry = 0;
 
     public onInit(): void {
@@ -102,6 +111,8 @@ export default class Chat extends BaseController {
         this.media.init();
         this.playback.init();
         this.messageActions.init();
+        this.search.init();
+        this.globalSearch.init();
     }
 
     public onExit(): void {
@@ -129,6 +140,9 @@ export default class Chat extends BaseController {
         this.forward.destroy();
         this.reactions.destroy();
         this.info.destroy();
+        this.mention.destroy();
+        this.search.destroy();
+        this.globalSearch.destroy();
     }
 
     /** Lista de conversas carregada: atualiza o contador de não lidas (título e selo) e trata o 401. */
@@ -190,6 +204,7 @@ export default class Chat extends BaseController {
         this.stopAudio();
         this.composer.switchTo(id);
         this.messages.open(id);
+        this.search.reset();
         this.details.onConversationOpened();
         this.conversations.syncSelection();
     };
