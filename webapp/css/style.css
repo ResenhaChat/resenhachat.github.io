@@ -847,6 +847,7 @@ body {
     flex: 1 1 auto;
     min-width: 0;
     font-size: 0.8125rem;
+    line-height: 1rem;
     color: var(--rs-text-2);
 }
 
@@ -856,24 +857,34 @@ body {
     align-items: center;
     min-width: 0;
     font-size: 0.8125rem;
+    line-height: 1rem;
     font-style: italic;
     color: var(--rs-brand);
 }
 
+/* Texto e ícone herdam tamanho e altura de linha: a linha ocupa o mesmo espaço da prévia que substitui */
 .rsTypingLine .sapMText {
+    min-width: 0;
+    font-size: inherit;
+    line-height: inherit;
     color: inherit;
     font-style: italic;
 }
 
 .rsActivityIcon {
     flex: none;
+    width: 0.875rem;
+    height: 1rem;
     margin-right: 0.25rem;
     font-size: 0.875rem;
+    line-height: 1rem;
     color: inherit;
 }
 
 .rsDot {
     display: inline-block !important;
+    flex: none;
+    align-self: center;
     width: 4px;
     height: 4px;
     margin-left: 3px;
@@ -952,7 +963,14 @@ body {
     color: var(--rs-text-2);
 }
 
+.sapMText.rsSubtitle {
+    line-height: 0.875rem;
+}
+
 .rsChatTitle .rsTypingLine.rsSubtitle {
+    min-height: 0.875rem;
+    font-size: 0.75rem;
+    line-height: 0.875rem;
     color: var(--rs-brand);
 }
 
@@ -2877,22 +2895,72 @@ body {
     color: var(--rs-text-2);
 }
 
+.rsAudioMeta {
+    padding-bottom: 0.25rem;
+}
+
+/* Pílula de velocidade: o .sapMBtnInner do UI5 tem 2.25rem mínimos; aqui tudo mede 1.5rem para não vazar sobre a hora */
 .sapMBtn.rsAudioRate {
-    min-width: 0;
+    flex: none;
+    box-sizing: border-box;
+    width: auto;
+    min-width: 2.5rem;
     height: 1.5rem;
     padding: 0;
+    --sapContent_FocusColor: transparent;
 }
 
 .sapMBtn.rsAudioRate .sapMBtnInner {
-    min-height: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 1.5rem;
+    min-height: 0;
     padding: 0 0.5rem;
     border: 0;
     border-radius: 999px;
+    outline: none;
     background: var(--rs-surface-2);
     color: var(--rs-text);
     box-shadow: none;
     font-size: 0.75rem;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
+}
+
+.sapMBtn.rsAudioRate:hover .sapMBtnInner,
+.sapMBtn.rsAudioRate:active .sapMBtnInner,
+.sapMBtn.rsAudioRate .sapMBtnInner.sapMBtnActive,
+.sapMBtn.rsAudioRate:hover .sapMBtnInner .sapMBtnContent,
+.sapMBtn.rsAudioRate:active .sapMBtnInner .sapMBtnContent {
+    background: color-mix(in srgb, var(--rs-text) 14%, var(--rs-surface-2));
+    color: var(--rs-text);
+}
+
+.sapMBtn.rsAudioRate .sapMBtnInner .sapMBtnContent {
+    padding: 0;
+    color: inherit;
+}
+
+/* O foco fica no <button> externo: sem contorno do Horizon; anel só no teclado, no formato da pílula */
+.sapMBtn.rsAudioRate:focus {
+    outline: none;
+}
+
+.sapMBtn.rsAudioRate .sapMBtnInner::before,
+.sapMBtn.rsAudioRate .sapMBtnInner::after {
+    display: none;
+}
+
+.sapMBtn.rsAudioRate:focus:not(:focus-visible) .sapMBtnInner {
+    box-shadow: none;
+}
+
+.sapMBtn.rsAudioRate:focus-visible .sapMBtnInner {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--rs-brand) 55%, transparent);
 }
 
 /* Bolha própria (gradiente da marca): controles em tom claro sobre o gradiente */
@@ -2901,6 +2969,19 @@ body {
 .rsMsgItem[data-rs-mine="true"] .sapMBtn.rsViewOncePill .sapMBtnInner {
     background: color-mix(in srgb, var(--rs-on-brand) 22%, transparent);
     color: var(--rs-on-brand);
+}
+
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate:hover .sapMBtnInner,
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate:active .sapMBtnInner,
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate .sapMBtnInner.sapMBtnActive,
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate:hover .sapMBtnInner .sapMBtnContent,
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate:active .sapMBtnInner .sapMBtnContent {
+    background: color-mix(in srgb, var(--rs-on-brand) 34%, transparent);
+    color: var(--rs-on-brand);
+}
+
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate:focus-visible .sapMBtnInner {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--rs-on-brand) 80%, transparent);
 }
 
 .rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioPlay .sapMBtnIcon,
