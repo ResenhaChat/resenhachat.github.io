@@ -2773,15 +2773,24 @@ body {
 }
 
 /* ---------- Fase 3b: áudio gravado (barra de gravação e player) e visualização única ---------- */
+/* .rsComposer alinha pela base (textarea que cresce); na barra de gravação tudo centraliza e a altura iguala a do composer de 1 linha */
 .rsRecordBar {
+    align-items: center;
     gap: 0.5rem;
+    min-height: 3.71875rem;
 }
 
 .rsRecordInfo {
     flex: 1;
+    align-self: center;
     min-width: 0;
     gap: 0.5rem;
     padding-left: 0.25rem;
+}
+
+.sapMText.rsRecordTime,
+.sapMText.rsRecordStatus {
+    line-height: 1.25rem;
 }
 
 .rsRecordDot {
@@ -2933,15 +2942,42 @@ body {
 
 .sapMBtn.rsAudioRate:hover .sapMBtnInner,
 .sapMBtn.rsAudioRate:active .sapMBtnInner,
-.sapMBtn.rsAudioRate .sapMBtnInner.sapMBtnActive,
-.sapMBtn.rsAudioRate:hover .sapMBtnInner .sapMBtnContent,
-.sapMBtn.rsAudioRate:active .sapMBtnInner .sapMBtnContent {
+.sapMBtn.rsAudioRate .sapMBtnInner.sapMBtnActive {
     background: color-mix(in srgb, var(--rs-text) 14%, var(--rs-surface-2));
     color: var(--rs-text);
 }
 
+.sapMBtn.rsAudioRate:hover .sapMBtnInner.sapMBtnTransparent.sapMBtnHoverable .sapMBtnContent,
+.sapMBtn.rsAudioRate:active .sapMBtnInner.sapMBtnTransparent.sapMBtnHoverable .sapMBtnContent,
+.sapMBtn.rsAudioRate:focus .sapMBtnInner.sapMBtnTransparent.sapMBtnHoverable .sapMBtnContent {
+    color: var(--rs-text);
+}
+
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate:hover .sapMBtnInner.sapMBtnTransparent.sapMBtnHoverable .sapMBtnContent,
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate:active .sapMBtnInner.sapMBtnTransparent.sapMBtnHoverable .sapMBtnContent,
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate:focus .sapMBtnInner.sapMBtnTransparent.sapMBtnHoverable .sapMBtnContent {
+    color: var(--rs-on-brand);
+}
+
+/* Só a pílula (inner) muda de fundo: botão externo e conteúdo ficam sempre transparentes */
+.sapMBtn.rsAudioRate,
+.sapMBtn.rsAudioRate:hover,
+.sapMBtn.rsAudioRate:active,
+.sapMBtn.rsAudioRate:focus,
+.sapMBtn.rsAudioRate .sapMBtnInner .sapMBtnContent,
+.sapMBtn.rsAudioRate:hover .sapMBtnInner .sapMBtnContent,
+.sapMBtn.rsAudioRate:active .sapMBtnInner .sapMBtnContent {
+    background: transparent;
+    box-shadow: none;
+    color: inherit;
+}
+
 .sapMBtn.rsAudioRate .sapMBtnInner .sapMBtnContent {
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
     padding: 0;
+    line-height: 1.5rem;
     color: inherit;
 }
 
@@ -2973,9 +3009,7 @@ body {
 
 .rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate:hover .sapMBtnInner,
 .rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate:active .sapMBtnInner,
-.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate .sapMBtnInner.sapMBtnActive,
-.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate:hover .sapMBtnInner .sapMBtnContent,
-.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate:active .sapMBtnInner .sapMBtnContent {
+.rsMsgItem[data-rs-mine="true"] .sapMBtn.rsAudioRate .sapMBtnInner.sapMBtnActive {
     background: color-mix(in srgb, var(--rs-on-brand) 34%, transparent);
     color: var(--rs-on-brand);
 }
